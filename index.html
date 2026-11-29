@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Milestones Group HR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#29235F">
+<meta name="description" content="Milestones Group HR">
+<link rel="icon" type="image/png" href="milestones-logo.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="app-icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Milestones HR">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+  // apply the saved / system theme before the first paint (no flash)
+  (function(){try{var t=localStorage.getItem('mgh_theme');if(!t||t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='dark'?'#0A0C1A':'#29235F'}catch(e){}})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div class="login-wrap" id="loginScreen">
+  <section class="login-hero" id="loginHero">
+    <div class="hero-bg"></div><div class="hero-grid"></div>
+    <i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>
+    <i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i>
+
+    <div class="hero-brand">
+      <div class="hero-mark"><img src="logo-mark-light.png" alt="Milestones Group HR"></div>
+      <div class="hero-name">Milestones Group<b>HR</b></div>
+    </div>
+
+    <h1 class="hero-title">
+      <span class="w" style="--i:0">إدارة</span> <span class="w hl" style="--i:1">أذكى،</span><br>
+      <span class="w" style="--i:2">فريق</span> <span class="w hl" style="--i:3">أقوى</span>
+    </h1>
+
+    <svg class="path-art" viewBox="0 0 560 240" aria-hidden="true">
+      <defs><linearGradient id="pathGrad" x1="0" x2="1"><stop offset="0" stop-color="#8f7cff"/><stop offset="1" stop-color="#BED73B"/></linearGradient></defs>
+      <path class="track" d="M12 208 C 70 200, 100 172, 140 172 S 215 182, 260 176 S 330 120, 380 110 S 470 40, 540 36"/>
+      <path class="draw" d="M12 208 C 70 200, 100 172, 140 172 S 215 182, 260 176 S 330 120, 380 110 S 470 40, 540 36"/>
+      <circle class="node" cx="140" cy="172" r="9"/><circle class="node" cx="260" cy="176" r="9"/><circle class="node" cx="380" cy="110" r="9"/><circle class="node" cx="12" cy="208" r="6"/>
+      <circle class="ring" cx="540" cy="36" r="14"/>
+      <g transform="translate(540 36)"><g class="flag"><line x1="0" y1="0" x2="0" y2="-40" stroke="#BED73B" stroke-width="3" stroke-linecap="round"/><path d="M0 -40 L30 -31 L0 -22Z" fill="#BED73B"/><circle r="5" fill="#fff"/></g></g>
+    </svg>
+  </section>
+
+  <section class="login-panel">
+    <button type="button" class="icon-btn login-theme" onclick="toggleTheme()" aria-label="الوضع الليلي"><i class="fa-solid fa-moon theme-ico"></i></button>
+    <form class="login-card" id="loginForm" autocomplete="on" novalidate>
+      <h2>تسجيل الدخول</h2>
+      <div class="login-error hidden" id="loginError" role="alert"></div>
+      <div class="form-group field">
+        <div class="input-icon"><input id="email" class="form-control ltr" type="email" inputmode="email" autocomplete="username" placeholder="البريد الإلكتروني" required><i class="fa-regular fa-envelope lead"></i></div>
+      </div>
+      <div class="form-group field">
+        <div class="input-icon password-wrap"><input id="password" class="form-control ltr" type="password" autocomplete="current-password" placeholder="كلمة المرور" required><i class="fa-solid fa-lock lead"></i><button type="button" id="togglePassword" aria-label="إظهار كلمة المرور"><i class="fa-regular fa-eye"></i></button></div>
+      </div>
+      <button class="primary-btn login-btn" id="loginSubmit" type="submit">دخول <i class="fa-solid fa-arrow-left"></i></button>
+      <button type="button" class="install-btn hidden" id="installBtn" onclick="installApp()"><i class="fa-solid fa-circle-down"></i> تثبيت التطبيق</button>
+    </form>
+  </section>
+</div>
+
+<!-- ============ APP ============ -->
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="side-brand"><img src="logo-mark-light.png" alt=""><div class="nm">Milestones Group<b>HR</b></div></div>
+    <nav id="nav"></nav>
+    <div class="sidebar-bottom">
+      <button type="button" class="install-btn hidden" id="installBtnSide" onclick="installApp()"><i class="fa-solid fa-circle-down"></i> تثبيت التطبيق</button>
+      <div class="nav-item" onclick="openPage('settings')"><i class="fa-solid fa-gear"></i><span>الإعدادات</span></div>
+      <div class="nav-item" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i><span>تسجيل الخروج</span></div>
+    </div>
+  </aside>
+  <div class="side-backdrop" id="sideBackdrop" onclick="closeSidebar()"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="top-left">
+        <button class="icon-btn mobile-menu" onclick="toggleSidebar()" aria-label="القائمة"><i class="fa-solid fa-bars-staggered"></i></button>
+        <h2 class="top-title" id="topTitle"></h2>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" onclick="toggleTheme()" aria-label="الوضع الليلي"><i class="fa-solid fa-moon theme-ico"></i></button>
+        <button class="icon-btn" onclick="showNotifications()" aria-label="الإشعارات"><i class="fa-regular fa-bell"></i><span class="dot hidden" id="notifDot">0</span></button>
+        <div class="user-chip" onclick="openPage('profile')">
+          <div class="avatar" id="userAvatar">م</div>
+          <div class="who"><b id="userName"></b><small id="userRole"></small></div>
+        </div>
+      </div>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+
+  <nav class="bottom-nav" id="bottomNav" aria-label="التنقل السريع"></nav>
+</div>
+
+<!-- notifications drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop" onclick="closeNotifications()"></div>
+<aside class="drawer" id="notifDrawer" aria-label="الإشعارات"></aside>
+
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this)closeModal()"><div class="modal" id="modal"></div></div>
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script src="js/theme.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/notifications.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/analytics.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/leaves.js"></script>
+<script src="js/profile.js"></script>
+<script src="js/login-fx.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
