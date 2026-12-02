@@ -512,3 +512,6 @@ html[dir="ltr"] body{font-family:'Cairo','Inter',system-ui,sans-serif}
   .sidebar,.topbar,.bottom-nav,.toast-wrap,.head-actions,.toolbar,.pager,.range-bar{display:none!important}
   .main{margin:0}.card{box-shadow:none;break-inside:avoid}body{background:#fff}
 }
+
+/* Selected-day dashboard calendar */
+.day-calendar{margin-bottom:18px}.day-calendar .card-head{align-items:flex-start}.day-calendar .calendar-grid{margin:10px 0 16px}.day-calendar .cal-cell{border:0;cursor:pointer}.day-calendar .calendar-detail-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 0 10px}.day-calendar .calendar-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.day-calendar .calendar-facts span{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);display:flex;justify-content:space-between;gap:8px}.day-calendar .calendar-missions{margin-top:12px;display:grid;gap:8px}.day-calendar .calendar-missions>div{padding:8px 10px;border:1px solid var(--line);border-radius:10px}

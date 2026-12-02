@@ -37,6 +37,7 @@ function managerDashRender() {
       <div class="chart-box"><canvas id="dashAttChart"></canvas></div><div class="insight hidden" id="dashInsight"></div></div>
     <div class="card"><div class="card-head"><h3>آخر تسجيلات اليوم</h3><button class="link" onclick="openPage('attendance')">عرض الكل</button></div><div id="dashRecent">${skeletonRows(5, 54)}</div></div>
   </div>
+  ${dayCalendarCard()}
   <div class="grid-2">
     <div class="card"><div class="card-head"><h3>إجازات بانتظار قرارك</h3><button class="link" onclick="openPage('leaves')">عرض الكل</button></div><div id="dashLeaves">${skeletonRows(3, 64)}</div></div>
     <div class="card"><div class="card-head"><h3>مأموريات بانتظار الاعتماد</h3><button class="link" onclick="openPage('missions')">عرض الكل</button></div><div id="dashMissions">${skeletonRows(3, 64)}</div></div>
@@ -117,6 +118,7 @@ async function managerDashMount() {
       : emptyBlock('fa-route', 'لا توجد مأموريات بانتظار الاعتماد');
   };
   await load();
+  await mountDayCalendar('manager');
   const timer = setInterval(load, 45000);
   window.__pageCleanup = () => clearInterval(timer);
 }
@@ -137,6 +139,7 @@ function employeeDashRender() {
     <div class="card"><div class="card-head"><h3>رصيد إجازاتي</h3><button class="primary-btn sm" onclick="openLeaveRequest()"><i class="fa-solid fa-plus"></i> طلب إجازة</button></div><div class="balance-grid" id="empBalances" style="margin:0">${skeletonRows(1, 96)}</div></div>
     <div class="card"><div class="card-head"><h3>راتبي الأساسي</h3><button class="link" onclick="openPage('payroll')">التفاصيل</button></div><div id="empSalary">${skeletonRows(1, 90)}</div></div>
   </div>
+  ${dayCalendarCard()}
   <div class="grid-2">
     <div class="card"><div class="card-head"><h3>آخر حضور وانصراف</h3><button class="link" onclick="openPage('attendance')">عرض الكل</button></div><div id="empRecent">${skeletonRows(4, 54)}</div></div>
     <div class="card"><div class="card-head"><h3>مأمورياتي القادمة</h3><button class="link" onclick="openPage('missions')">عرض الكل</button></div><div id="empMissions">${skeletonRows(2, 64)}</div></div>
@@ -184,6 +187,7 @@ async function employeeDashMount() {
     document.getElementById('empMissions').innerHTML = ms.length ? ms.map((m) => `<div class="person" style="padding:10px 0;border-bottom:1px dashed var(--line);justify-content:space-between"><div class="person"><span class="stat-icon orange" style="width:38px;height:38px"><i class="fa-solid fa-route"></i></span><div><b>${esc(m.title)}</b><small>${esc(m.destination || '')} • ${esc(fmtDateAr(m.start_date, { day: 'numeric', month: 'short' }))}</small></div></div><span class="badge ${m.status === 'pending_approval' ? 'info' : 'warning'}">${m.status === 'pending_approval' ? 'بانتظار الاعتماد' : 'مجدولة'}</span></div>`).join('') : emptyBlock('fa-route', 'لا توجد مأموريات قادمة');
   };
   await load();
+  await mountDayCalendar('employee');
   timer = setInterval(load, 60000);
   window.__pageCleanup = () => clearInterval(timer);
 }

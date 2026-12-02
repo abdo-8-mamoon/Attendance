@@ -1,6 +1,6 @@
 /* Reports — data comes from database functions, shown in a paged table and exportable to Excel (CSV). */
 const MISSION_STATUS = { scheduled: ['مجدولة', 'info'], in_progress: ['قيد التنفيذ', 'warning'], pending_approval: ['بانتظار الاعتماد', 'purple'], completed: ['مكتملة', 'success'], cancelled: ['ملغاة', 'danger'] };
-const PAY_STATUS = { pending: ['قيد الصرف', 'warning'], paid: ['تم الصرف', 'success'] };
+const PAY_STATUS = { pending: ['غير معتمد', 'muted'], draft: ['مسودة', 'warning'], paid: ['تم الصرف', 'success'] };
 const na = (v) => (v === null || v === undefined || v === '' ? '—' : v);
 const personCell = (r) => `<div class="person">${avatarHtml(r.full_name, null, 'sm')}<div><b>${esc(r.full_name)}</b><small>${esc(r.employee_code || '')}</small></div></div>`;
 const avgIn = (t) => (t ? (() => { const [h, m] = String(t).split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'ص' : 'م'}`; })() : '—');
@@ -44,13 +44,13 @@ const REPORTS = {
     kpis: (rows) => [['الموظفون', fmtNum(rows.length)], ['إجازات سنوية مستخدمة', fmtNum(sumBy(rows, (r) => r.annual_used)) + ' يوم'], ['طارئة مستخدمة', fmtNum(sumBy(rows, (r) => r.emergency_used)) + ' يوم'], ['مرضية مستخدمة', fmtNum(sumBy(rows, (r) => r.sick_used)) + ' يوم'], ['طلبات', fmtNum(sumBy(rows, (r) => r.requests))]],
   },
   payroll: {
-    title: 'كشف الرواتب', icon: 'fa-wallet', color: 'green', desc: 'الرواتب المعتمدة لشهر محدد بالتفصيل', period: 'month',
-    load: async (p) => supabaseClient.rpc('report_payroll', { p_month: p.month }),
+    title: 'كشف الرواتب', icon: 'fa-wallet', color: 'green', desc: 'رواتب الموظفين والبدلات والخصومات والصافي محسوبة شهريًا', period: 'month',
+    load: async (p) => loadStandardPayrollReport(p.month),
     cols: [
       ['الموظف', personCell, (r) => r.full_name], ['القسم', (r) => esc(na(r.department)), (r) => r.department], ['الأساسي', (r) => fmtMoney(r.basic_salary), (r) => r.basic_salary], ['البدلات', (r) => fmtMoney(r.allowances), (r) => r.allowances], ['الإضافي', (r) => fmtMoney(r.overtime), (r) => r.overtime],
-      ['الخصومات', (r) => fmtMoney(r.deductions), (r) => r.deductions], ['الصافي', (r) => `<b>${fmtMoney(r.net_salary)}</b>`, (r) => r.net_salary], ['الحالة', (r) => { const s = PAY_STATUS[r.status] || [r.status, 'muted']; return `<span class="badge ${s[1]}">${s[0]}</span>`; }, (r) => (PAY_STATUS[r.status] || [r.status])[0]],
+      ['الحضور', (r) => fmtNum(r.present_days||0), (r) => r.present_days||0], ['التأخير', (r) => fmtNum(r.late_days||0), (r) => r.late_days||0], ['الغياب', (r) => fmtNum(r.absent_days||0), (r) => r.absent_days||0], ['خصم التأخير', (r) => fmtMoney(r.late_deduction||0), (r) => r.late_deduction||0], ['خصم الغياب', (r) => fmtMoney(r.absence_deduction||0), (r) => r.absence_deduction||0], ['الخصومات الأخرى', (r) => fmtMoney(r.other_deductions||0), (r) => r.other_deductions||0], ['إجمالي الخصم', (r) => fmtMoney(r.deductions), (r) => r.deductions], ['الصافي', (r) => `<b>${fmtMoney(r.net_salary)}</b>`, (r) => r.net_salary], ['الحالة', (r) => { const s = PAY_STATUS[r.status] || [r.status, 'muted']; return `<span class="badge ${s[1]}">${s[0]}</span>`; }, (r) => (PAY_STATUS[r.status] || [r.status])[0]],
     ],
-    kpis: (rows) => [['الموظفون', fmtNum(rows.length)], ['إجمالي الأساسي', fmtMoney(sumBy(rows, (r) => r.basic_salary))], ['إجمالي الخصومات', fmtMoney(sumBy(rows, (r) => r.deductions))], ['إجمالي الصافي', fmtMoney(sumBy(rows, (r) => r.net_salary))]],
+    kpis: (rows) => [['الموظفون', fmtNum(rows.length)], ['إجمالي الأساسي', fmtMoney(sumBy(rows, (r) => r.basic_salary))], ['إجمالي الإضافات', fmtMoney(sumBy(rows, (r) => Number(r.allowances||0)+Number(r.overtime||0)))], ['إجمالي الخصومات', fmtMoney(sumBy(rows, (r) => r.deductions))], ['إجمالي الصافي', fmtMoney(sumBy(rows, (r) => r.net_salary))]],
   },
   missions: {
     title: 'المأموريات', icon: 'fa-route', color: 'orange', desc: 'المأموريات خلال فترة مع حالتها ومصروفاتها', period: 'range',
@@ -72,6 +72,33 @@ const REPORTS = {
     kpis: (rows) => [['إجمالي الموظفين', fmtNum(rows.length)], ['النشطون', fmtNum(rows.filter((r) => r.status === 'active').length)], ['الأقسام', fmtNum(new Set(rows.map((r) => r.department).filter(Boolean)).size)]],
   },
 };
+
+
+/* Monthly ordinary payroll report, including employees with no saved payroll_records.
+   Uses the same attendance/leave deductions and salary fields as the live payroll page. */
+async function loadStandardPayrollReport(monthStartDate){
+  await loadCompanyManagerContext();
+  const start=String(monthStartDate||cairoYMD().slice(0,7)+'-01').slice(0,10),[year,month]=start.split('-').map(Number);
+  const from=new Date(year,month-1,1),to=new Date(year,month,1),today=cairoYMD(),todayStart=new Date(`${today}T00:00:00`),endForCalc=to<todayStart?to:todayStart;
+  const [empQ,payQ,attQ,leaveQ,rules]=await Promise.all([
+    supabaseClient.from('employees').select('id,employee_code,full_name,department,salary,join_date,profile_id,status').eq('company_id',session.company_id).eq('status','active').order('full_name').limit(5000),
+    supabaseClient.from('payroll_records').select('employee_id,basic_salary,allowances,overtime,deductions,net_salary,status,month').eq('company_id',session.company_id).gte('month',from.toISOString().slice(0,10)).lt('month',to.toISOString().slice(0,10)).limit(5000),
+    supabaseClient.from('attendance').select('employee_id,check_in,status,source,late_minutes_override').eq('company_id',session.company_id).gte('check_in',from.toISOString()).lt('check_in',to.toISOString()).limit(20000),
+    supabaseClient.from('leaves').select('employee_id,employee_profile_id,start_date,end_date,status').eq('company_id',session.company_id).eq('status','approved').lte('start_date',to.toISOString().slice(0,10)).gte('end_date',from.toISOString().slice(0,10)).limit(5000),
+    getCompanyRules(),
+  ]);
+  const error=empQ.error||payQ.error||attQ.error||leaveQ.error;if(error)return {data:null,error};
+  const workDays=Array.isArray(rules.workDays)?rules.workDays:[0,1,2,3,4],lateRate=Number(rules.late??100),absenceRate=Number(rules.absence??500),pays=payQ.data||[],attendance=attQ.data||[],leaves=leaveQ.data||[];
+  const rows=(empQ.data||[]).filter(e=>!companyManagerEmployeeIds.includes(String(e.id))).map(e=>{
+    const rec=pays.find(r=>String(r.employee_id)===String(e.id)),join=e.join_date?new Date(`${e.join_date}T00:00:00`):from;
+    const dayRows=attendance.filter(a=>String(a.employee_id)===String(e.id)),present=new Set(dayRows.map(a=>localDateKey(a.check_in))),late=new Set(dayRows.filter(a=>a.source==='mission'?Number(a.late_minutes_override||0)>0:(a.status==='late'||attendanceStatusFor(a.check_in,rules)==='late')).map(a=>localDateKey(a.check_in)));
+    const leaveDays=new Set();for(const l of leaves.filter(x=>String(x.employee_id)===String(e.id)||(e.profile_id&&String(x.employee_profile_id)===String(e.profile_id)))){const a=new Date(`${l.start_date}T12:00:00`),b=new Date(`${l.end_date}T12:00:00`);for(let d=new Date(Math.max(a,from));d<=b&&d<to;d.setDate(d.getDate()+1)){if(workDays.includes(d.getDay()))leaveDays.add(localDateKey(d));}}
+    const absent=[];for(let d=new Date(Math.max(join,from));d<endForCalc;d.setDate(d.getDate()+1)){const k=localDateKey(d);if(workDays.includes(d.getDay())&&!present.has(k)&&!leaveDays.has(k))absent.push(k);}
+    const basic=Number(e.salary||rec?.basic_salary||0),allowances=Number(rec?.allowances||0),overtime=Number(rec?.overtime||0),lateDeduction=late.size*lateRate,absenceDeduction=absent.length*absenceRate,other=Number(rec?.deductions||0),deductions=lateDeduction+absenceDeduction+other;
+    return {employee_id:e.id,employee_code:e.employee_code,full_name:e.full_name,department:e.department,basic_salary:basic,allowances,overtime,deductions,net_salary:basic+allowances+overtime-deductions,status:rec?.status||'pending',present_days:present.size,late_days:late.size,absent_days:absent.length,late_deduction:lateDeduction,absence_deduction:absenceDeduction,other_deductions:other};
+  });
+  return {data:rows,error:null};
+}
 
 let _rp = { type: 'attendance', rows: [], search: '', dept: '', page: 1, size: 15, from: null, to: null, month: null, year: null, loading: false };
 

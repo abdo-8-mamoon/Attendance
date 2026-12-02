@@ -206,7 +206,7 @@ async function loadAttendanceLive(){
   const buildAtt=()=>{let q=supabaseClient.from('attendance').select('*, employees(full_name,employee_code)').eq('company_id',session.company_id).gte('check_in',range.start.toISOString()).lt('check_in',range.end.toISOString()).order('check_in',{ascending:false}).order('id');if(session.role==='employee')q=q.eq('employee_profile_id',session.id);return q;};
   const {data:rows,error}=await fetchAllRows(buildAtt);
   if(error){toast('تعذر تحميل حضور يوم '+selected+': '+error.message,'error');document.getElementById('attendanceTable').innerHTML=attendanceTable([]);return;}
-  const mapped=(rows||[]).map(a=>{const computed=attendanceStatusFor(a.check_in,rules),statusKey=a.status==='completed'?'completed':computed;return {employee:a.employees?.full_name||'—',date:localDateKey(a.check_in),in:a.check_in?new Date(a.check_in).toLocaleTimeString('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit'}):'—',out:a.check_out?new Date(a.check_out).toLocaleTimeString('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit'}):'—',hours:a.work_hours?`${a.work_hours} ساعات`:a.check_out?'مكتملة':'قيد العمل',late:statusKey==='late'?'نعم':'لا',status:statusKey==='present'?'حاضر':statusKey==='late'?'متأخر':statusKey==='completed'?'مكتمل':statusKey==='absent'?'غائب':'قيد العمل',location:a.latitude?`GPS ${Number(a.latitude).toFixed(4)}, ${Number(a.longitude).toFixed(4)}`:'—',dbId:a.id};});
+  const mapped=(rows||[]).map(a=>{const computed=a.source==='mission'?(Number(a.late_minutes_override||0)>0?'late':'present'):attendanceStatusFor(a.check_in,rules),statusKey=a.status==='completed'?'completed':computed;return {employee:a.employees?.full_name||'—',date:localDateKey(a.check_in),in:a.check_in?new Date(a.check_in).toLocaleTimeString('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit'}):'—',out:a.check_out?new Date(a.check_out).toLocaleTimeString('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit'}):'—',hours:a.work_hours?`${a.work_hours} ساعات`:a.check_out?'مكتملة':'قيد العمل',late:statusKey==='late'?'نعم':'لا',status:statusKey==='present'?'حاضر':statusKey==='late'?'متأخر':statusKey==='completed'?'مكتمل':statusKey==='absent'?'غائب':'قيد العمل',location:a.latitude?`GPS ${Number(a.latitude).toFixed(4)}, ${Number(a.longitude).toFixed(4)}`:'—',dbId:a.id};});
   data.attendance=mapped;document.getElementById('attendanceTable').innerHTML=attendanceTable(mapped);
 }
 
@@ -313,12 +313,12 @@ async function loadPayrollLive(){
   if(session.role==='employee'){const e=await getCurrentEmployee();if(!e)return;const hero=document.getElementById('salaryHero');if(hero)supabaseClient.from('employees').select('salary').eq('profile_id',session.id).maybeSingle().then(r=>{if(r.data&&document.getElementById('salaryHero'))document.getElementById('salaryHero').innerHTML=salaryHeroHtml(r.data)});employees=employees.filter(x=>String(x.dbId||x.id)===String(e.id));}
   employees=employees.filter(e=>!companyManagerEmployeeIds.includes(String(e.dbId||e.id)));
   const [attQ,leaveQ,payQ]=await Promise.all([
-    supabaseClient.from('attendance').select('employee_id,employee_profile_id,check_in,check_out,status').eq('company_id',session.company_id).gte('check_in',range.start.toISOString()).lt('check_in',range.end.toISOString()),
+    supabaseClient.from('attendance').select('employee_id,employee_profile_id,check_in,check_out,status,source,late_minutes_override').eq('company_id',session.company_id).gte('check_in',range.start.toISOString()).lt('check_in',range.end.toISOString()),
     supabaseClient.from('leaves').select('employee_id,employee_profile_id,start_date,end_date,days,status').eq('company_id',session.company_id).in('status',['approved']),
     supabaseClient.from('payroll_records').select('*').eq('company_id',session.company_id).gte('month',range.start.toISOString().slice(0,10)).lt('month',range.end.toISOString().slice(0,10))
   ]);
   if(attQ.error||leaveQ.error){toast('تعذر تحميل بيانات الحساب الذكي: '+(attQ.error?.message||leaveQ.error?.message),'error');return;}
-  const workDays=Array.isArray(rules.workDays)?rules.workDays:[0,1,2,3,4],now=new Date(),tomorrow=new Date(now);tomorrow.setHours(0,0,0,0);tomorrow.setDate(tomorrow.getDate()+1);var calcEnd=range.end<tomorrow?range.end:tomorrow;const workdays=payrollWorkdays(range.year,range.month,workDays),smart=employees.map(e=>{const id=e.dbId||e.id,employeeStart=e.join&&e.join!=='—'?new Date(e.join+'T00:00:00'):range.start,ar=(attQ.data||[]).filter(a=>String(a.employee_id)===String(id)||(e.profile_id&&String(a.employee_profile_id)===String(e.profile_id))),presentDates=new Set(ar.map(a=>payrollDateKey(a.check_in))),lateDates=new Set(ar.filter(a=>a.status==='late'||attendanceStatusFor(a.check_in,rules)==='late').map(a=>payrollDateKey(a.check_in))),leaveDates=approvedLeaveDaysInMonth(leaveQ.data,range,id,e.profile_id,workDays),effectivePresent=new Set([...presentDates].filter(x=>x)),absentDates=[];for(let d=new Date(Math.max(range.start,employeeStart));d<calcEnd;d.setDate(d.getDate()+1)){const k=payrollDateKey(d);if(isPolicyWorkDay(d,workDays)&&!effectivePresent.has(k)&&!leaveDates.has(k))absentDates.push(k);}const rec=(payQ.data||[]).find(r=>String(r.employee_id)===String(id)),basic=Number(e.salary||rec?.basic_salary||0),allowances=Number(rec?.allowances||0),overtime=Number(rec?.overtime||0),lateDeduction=lateDates.size*lateRate,absenceDeduction=absentDates.length*absenceRate,totalDeduction=lateDeduction+absenceDeduction+Number(rec?.deductions||0),net=basic+allowances+overtime-totalDeduction;return {employee_id:id,name:e.name||e.full_name||'—',month,basic,allowances,overtime,workdays:payrollWorkdaysBetween(Math.max(range.start,employeeStart),calcEnd,workDays),presentDates:effectivePresent,lateDates,absentDates,absentDays:absentDates.length,leaveDays:leaveDates.size,lateRate,absenceRate,lateDeduction,absenceDeduction,totalDeduction,net,attendanceRows:ar,record:rec};});
+  const workDays=Array.isArray(rules.workDays)?rules.workDays:[0,1,2,3,4],now=new Date(),tomorrow=new Date(now);tomorrow.setHours(0,0,0,0);tomorrow.setDate(tomorrow.getDate()+1);var calcEnd=range.end<tomorrow?range.end:tomorrow;const workdays=payrollWorkdays(range.year,range.month,workDays),smart=employees.map(e=>{const id=e.dbId||e.id,employeeStart=e.join&&e.join!=='—'?new Date(e.join+'T00:00:00'):range.start,ar=(attQ.data||[]).filter(a=>String(a.employee_id)===String(id)||(e.profile_id&&String(a.employee_profile_id)===String(e.profile_id))),presentDates=new Set(ar.map(a=>payrollDateKey(a.check_in))),lateDates=new Set(ar.filter(a=>a.source==='mission'?Number(a.late_minutes_override||0)>0:(a.status==='late'||attendanceStatusFor(a.check_in,rules)==='late')).map(a=>payrollDateKey(a.check_in))),leaveDates=approvedLeaveDaysInMonth(leaveQ.data,range,id,e.profile_id,workDays),effectivePresent=new Set([...presentDates].filter(x=>x)),absentDates=[];for(let d=new Date(Math.max(range.start,employeeStart));d<calcEnd;d.setDate(d.getDate()+1)){const k=payrollDateKey(d);if(isPolicyWorkDay(d,workDays)&&!effectivePresent.has(k)&&!leaveDates.has(k))absentDates.push(k);}const rec=(payQ.data||[]).find(r=>String(r.employee_id)===String(id)),basic=Number(e.salary||rec?.basic_salary||0),allowances=Number(rec?.allowances||0),overtime=Number(rec?.overtime||0),lateDeduction=lateDates.size*lateRate,absenceDeduction=absentDates.length*absenceRate,totalDeduction=lateDeduction+absenceDeduction+Number(rec?.deductions||0),net=basic+allowances+overtime-totalDeduction;return {employee_id:id,name:e.name||e.full_name||'—',month,basic,allowances,overtime,workdays:payrollWorkdaysBetween(Math.max(range.start,employeeStart),calcEnd,workDays),presentDates:effectivePresent,lateDates,absentDates,absentDays:absentDates.length,leaveDays:leaveDates.size,lateRate,absenceRate,lateDeduction,absenceDeduction,totalDeduction,net,attendanceRows:ar,record:rec};});
   data.payroll=smart;window.__smartPayroll=smart;window.__payrollRows=Object.fromEntries((payQ.data||[]).map(r=>[String(r.id),r]));
   document.getElementById('payrollTable').innerHTML=smart.map(x=>`<tr><td><button class="link" onclick="openSmartPayrollDetails('${x.employee_id}','${month}')"><b>${esc(x.name)}</b></button></td><td class="ltr">${month}</td><td>${x.basic.toLocaleString('ar-EG-u-nu-latn')} ج.م</td><td>${x.presentDates.size}</td><td><span class="badge ${x.lateDates.size?'warning':'success'}">${x.lateDates.size}</span></td><td><span class="badge ${x.absentDays?'danger':'success'}">${x.absentDays}</span></td><td>${(x.lateDeduction+x.absenceDeduction).toLocaleString('ar-EG-u-nu-latn')} ج.م</td><td>${x.totalDeduction.toLocaleString('ar-EG-u-nu-latn')} ج.م</td><td><b>${x.net.toLocaleString('ar-EG-u-nu-latn')} ج.م</b></td><td><button class="action-btn" title="كشف تفصيلي" onclick="openSmartPayrollDetails('${x.employee_id}','${month}')"><i class="fa-solid fa-eye"></i></button>${x.record?`<button class="action-btn" title="تعديل البدلات والإضافي" onclick="openPayrollModal('${x.record.id}')"><i class="fa-solid fa-pen"></i></button>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">لا يوجد موظفون</td></tr>';
 }
@@ -537,19 +537,9 @@ if (!employee.phone) { toast('رقم الموبايل مطلوب لإرسال ب
   }
 }
 saveEmployee.busy=false;
-function smsNotice(sms,phone){
-const st=sms?.status;
-if(st==='sent')return ['#1a7f4b','تم إرسال بيانات الدخول إلى الموظف عبر SMS على الرقم '+(phone||'')];
-if(st==='not_configured')return ['#2563eb','ابعت بيانات الدخول للموظف عبر واتساب بالزرار تحت، أو انسخها وأرسلها بأي وسيلة.'];
-if(st==='invalid_phone')return ['#b7791f','رقم الموبايل غير صالح (المدعوم أرقام مصر مثل 01012345678)، صحّح الرقم من تعديل الموظف. يمكنك نسخ البيانات وإرسالها يدويًا.'];
-if(st==='no_phone')return ['#b7791f','لا يوجد رقم موبايل للموظف. انسخ البيانات وأرسلها يدويًا.'];
-return ['#c0392b','تعذر إرسال الـ SMS'+(sms?.detail?' ('+sms.detail+')':'')+'. انسخ البيانات وأرسلها للموظف يدويًا.'];
-}
-let lastCredentials=null;
 function showEmployeeCredentials(title,d){
 lastCredentials={name:d.name||'',phone:d.phone||'',email:d.login_email||'',temp:d.temporary_password||'',reset:!!d.reset};
-const [color,text]=smsNotice(d.sms,d.phone);
-openModal(`<div class="modal-head"><h3>${esc(title)}</h3><button class="close" onclick="closeModal()">×</button></div><div class="modal-body"><div id="smsStatus" style="padding:10px 12px;border-radius:10px;border-right:4px solid ${color};background:rgba(0,0,0,.04);margin-bottom:12px">${esc(text)}</div><div class="form-group"><label>البريد الإلكتروني (اسم الدخول)</label><input class="form-control ltr" value="${esc(d.login_email||'')}" readonly></div><div class="form-group"><label>كلمة المرور المؤقتة</label><div class="password-copy-row"><input id="tempPasswordValue" class="form-control ltr" value="${esc(d.temporary_password||'')}" readonly><button class="primary-btn" onclick="copyTemporaryPassword()"><i class="fa-solid fa-copy"></i> نسخ</button></div></div><small class="muted">يُطلب من الموظف تغيير كلمة المرور عند أول دخول.</small></div><div class="modal-foot"><button class="primary-btn" style="background:#25D366;border-color:#25D366" onclick="sendCredentialsWhatsApp()"><i class="fa-brands fa-whatsapp"></i> إرسال عبر واتساب</button><button class="ghost-btn" onclick="closeModal()">إغلاق</button></div>`);
+openModal(`<div class="modal-head"><h3>${esc(title)}</h3><button class="close" onclick="closeModal()">×</button></div><div class="modal-body"><div class="form-group"><label>البريد الإلكتروني (اسم الدخول)</label><input class="form-control ltr" value="${esc(d.login_email||'')}" readonly></div><div class="form-group"><label>كلمة المرور المؤقتة</label><div class="password-copy-row"><input id="tempPasswordValue" class="form-control ltr" value="${esc(d.temporary_password||'')}" readonly><button class="primary-btn" onclick="copyTemporaryPassword()"><i class="fa-solid fa-copy"></i> نسخ</button></div></div><small class="muted">يُطلب من الموظف تغيير كلمة المرور عند أول دخول.</small></div><div class="modal-foot"><button class="primary-btn" style="background:#25D366;border-color:#25D366" onclick="sendCredentialsWhatsApp()"><i class="fa-brands fa-whatsapp"></i> إرسال عبر واتساب</button><button class="ghost-btn" onclick="closeModal()">إغلاق</button></div>`);
 }
 function whatsappNumber(raw){
 let d=String(raw||'').replace(/[\u0660-\u0669]/g,c=>String(c.charCodeAt(0)-0x0660)).replace(/[^\d+]/g,'');
@@ -677,7 +667,7 @@ async function submitMissionCheckIn() {
   await supabaseClient.from('missions').update({status:'pending_approval'}).eq('id',m.id);
   const {data:managers}=await supabaseClient.from('profiles').select('id').eq('company_id',session.company_id).eq('role','manager');
   if(managers?.length)await supabaseClient.from('notifications').insert(managers.map(x=>({user_id:x.id,title:'مأمورية بانتظار اعتمادك',message:`تم تنفيذ المأمورية «${m.title}» الساعة ${checkTimeLabel} وإرسال الموقع والسيلفي. اضغط اعتماد لتسجيل الحضور العادي.`,target_page:'missions',target_id:m.id})));
-  stopMissionCamera();closeModal();openPage('missions');toast('تم إرسال تنفيذ المأمورية للمدير، وسيُسجل حضورك بعد الاعتماد ✓');
+  stopMissionCamera();closeModal();openPage('missions');toast('تم تسجيل حضورك تلقائيًا بوقت تنفيذ المأمورية، وإرسالها للمدير للمراجعة ✓');
 }
 async function approveMission(id){
   if(!canManageMissions())return;
@@ -686,12 +676,13 @@ async function approveMission(id){
   const e=await supabaseClient.from('employees').select('id,profile_id').eq('id',r.data.employee_id).maybeSingle();
   if(!e.data){toast('تعذر العثور على الموظف','error');return;}
   const checkTime=r.data.check_in,c={latitude:r.data.latitude,longitude:r.data.longitude,accuracy:r.data.accuracy};
-  const approvalRules=await getCompanyRules(),approvalStatus=attendanceStatusFor(checkTime,approvalRules);
+  const approvalRules=await getCompanyRules(),officeApprovalStatus=attendanceStatusFor(checkTime,approvalRules);
   const d=new Date(checkTime),start=new Date(d);start.setHours(0,0,0,0);const end=new Date(start);end.setDate(end.getDate()+1);
-  const exists=await supabaseClient.from('attendance').select('id').eq('company_id',session.company_id).eq('employee_id',e.data.id).gte('check_in',start.toISOString()).lt('check_in',end.toISOString()).limit(1).maybeSingle();
+  const exists=await supabaseClient.from('attendance').select('id,status,source,late_minutes_override').eq('company_id',session.company_id).eq('employee_id',e.data.id).gte('check_in',start.toISOString()).lt('check_in',end.toISOString()).limit(1).maybeSingle();
+  const missionApprovalStatus=exists.data?.source==='mission'?(exists.data.status==='completed'?'completed':Number(exists.data.late_minutes_override||0)>0?'late':'present'):officeApprovalStatus;
   let result;
-  if(exists.data?.id) result=await supabaseClient.from('attendance').update({status:approvalStatus,latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy}).eq('id',exists.data.id);
-  else result=await supabaseClient.from('attendance').insert({company_id:session.company_id,employee_id:e.data.id,employee_profile_id:e.data.profile_id,check_in:checkTime,latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy,status:approvalStatus});
+  if(exists.data?.id) result=await supabaseClient.from('attendance').update({status:missionApprovalStatus,latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy}).eq('id',exists.data.id);
+  else result=await supabaseClient.from('attendance').insert({company_id:session.company_id,employee_id:e.data.id,employee_profile_id:e.data.profile_id,check_in:checkTime,latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy,status:officeApprovalStatus});
   if(result.error){toast('تعذر تسجيل الحضور بعد الاعتماد: '+result.error.message,'error');return;}
   const up=await supabaseClient.from('missions').update({status:'completed',approved_at:new Date().toISOString(),approved_by:session.id}).eq('id',id);
   if(up.error){toast('تم تسجيل الحضور لكن تعذر اعتماد المأمورية: '+up.error.message,'error');return;}
@@ -801,44 +792,35 @@ async function openCheckoutModal() {
     hour: '2-digit',
     minute: '2-digit'
   });
-  openModal(`<div class="modal-head"><h3>تسجيل الانصراف</h3><button class="close" onclick="closeModal()">×</button></div><div class="modal-body"><div class="card" style="background:var(--bg);box-shadow:none"><div style="display:flex;justify-content:space-between;margin-bottom:12px"><span>وقت الحضور</span><b>${inTime}</b></div><div style="display:flex;justify-content:space-between;margin-bottom:12px"><span>وقت الانصراف المتوقع</span><b id="checkoutTime">جاري الحساب...</b></div><div style="display:flex;justify-content:space-between"><span>حالة الموقع</span><b style="color:var(--success)">جاهز للتسجيل ✓</b></div></div><p class="muted"><i class="fa-solid fa-circle-info"></i> سيتم حفظ وقت الانصراف الحالي وتحديث ساعات العمل.</p></div><div class="modal-foot"><button class="primary-btn" onclick="completeCheckOut()"><i class="fa-solid fa-check"></i> تأكيد الانصراف</button><button class="ghost-btn" onclick="closeModal()">إلغاء</button></div>`);
+  locationOk=false;attendanceBusy=false;
+  openModal(`<div class="modal-head"><h3>تسجيل الانصراف</h3><button class="close" onclick="closeModal()">×</button></div><div class="modal-body"><div class="card" style="background:var(--bg);box-shadow:none"><div style="display:flex;justify-content:space-between;margin-bottom:12px"><span>وقت الحضور</span><b>${inTime}</b></div><div style="display:flex;justify-content:space-between;margin-bottom:12px"><span>وقت الانصراف المتوقع</span><b id="checkoutTime">جاري الحساب...</b></div><div style="display:flex;justify-content:space-between"><span>حالة الموقع</span><b id="locStatus">جاري التحقق...</b></div><small id="locDetails" class="muted">يرجى السماح بالوصول إلى موقعك الحالي.</small></div><p class="muted"><i class="fa-solid fa-circle-info"></i> يجب تسجيل الانصراف من داخل نطاق مواقع الشركة؛ سيتم التحقق من GPS الآن.</p></div><div class="modal-foot"><button id="checkBtn" class="primary-btn" disabled onclick="completeCheckOut()"><i class="fa-solid fa-check"></i> تأكيد الانصراف</button><button class="ghost-btn" onclick="closeModal()">إلغاء</button></div>`);
+  getLocation();
   document.getElementById('checkoutTime').textContent = new Date().toLocaleTimeString('ar-EG-u-nu-latn', {
     hour: '2-digit',
     minute: '2-digit'
   })
 }
 async function completeCheckOut() {
-  let e = await getCurrentEmployee();
-  if (!e) return;
-  let {
-    data: row,
-    error: findError
-  } = await supabaseClient.from('attendance').select('id,check_in').eq('employee_id', e.id).is('check_out', null).order('created_at', {
-    ascending: false
-  }).limit(1).maybeSingle();
-  if (findError || !row) {
-    toast('لا يوجد حضور مفتوح لتسجيل الانصراف', 'error');
-    return
-  }
-  let now = new Date();
-  let hours = Math.max(0, Math.round(((now - new Date(row.check_in)) / 36e5) * 100) / 100);
-  let {
-    error
-  } = await supabaseClient.from('attendance').update({
-    check_out: now.toISOString(),
-    work_hours: hours,
-    status: 'completed'
-  }).eq('id', row.id);
-  if (error) {
-    toast('تعذر حفظ الانصراف: ' + error.message, 'error');
-    return
-  }
-  
-  data.notifications.unshift('تم تسجيل انصرافك بنجاح.');
-  save();
-  closeModal();
-  openPage('attendance');
-  toast('تم تسجيل الانصراف بنجاح ✓')
+  if(attendanceBusy)return;
+  if(!locationOk){toast('يلزم تحديد الموقع الحالي قبل الانصراف','error');return;}
+  attendanceBusy=true;const button=document.getElementById('checkBtn');if(button){button.disabled=true;button.dataset.oldText=button.innerHTML;button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> جارٍ التحقق والتسجيل...';}
+  try{
+    let e=await getCurrentEmployee();if(!e)return;
+    let coords=window.lastAttendanceCoords;
+    try{coords=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy}),reject,{enableHighAccuracy:true,timeout:15000,maximumAge:0}));window.lastAttendanceCoords=coords;}catch(_){toast('تعذر تحديث موقعك الحالي؛ أعد المحاولة','error');return;}
+    const locationsRes=await supabaseClient.from('company_locations').select('name,latitude,longitude,radius').eq('company_id',session.company_id).eq('active',true),locations=locationsRes.data||[];
+    if(locationsRes.error){toast('تعذر قراءة مواقع الشركة: '+locationsRes.error.message,'error');return;}
+    if(!locations.length){toast('لم يحدد المدير مواقع الشركة بعد','error');return;}
+    const distances=locations.map(x=>({name:x.name,meters:geoDistance(Number(x.latitude),Number(x.longitude),coords.latitude,coords.longitude),radius:Number(x.radius)||200})),matched=distances.find(x=>x.meters<=x.radius);
+    if(!matched){const nearest=distances.sort((a,b)=>a.meters-b.meters)[0];toast(`أنت خارج نطاق مواقع الشركة. أقرب موقع: ${Math.round(nearest.meters)} متر`,'error');return;}
+    const {data:row,error:findError}=await supabaseClient.from('attendance').select('id,check_in').eq('employee_id',e.id).is('check_out',null).order('created_at',{ascending:false}).limit(1).maybeSingle();
+    if(findError||!row){toast('لا يوجد حضور مفتوح لتسجيل الانصراف','error');return;}
+    const now=new Date(),hours=Math.max(0,Math.round(((now-new Date(row.check_in))/36e5)*100)/100);
+    const {error}=await supabaseClient.from('attendance').update({check_out:now.toISOString(),work_hours:hours,check_out_latitude:coords.latitude,check_out_longitude:coords.longitude,check_out_accuracy:coords.accuracy}).eq('id',row.id);
+    if(error){toast('تعذر حفظ الانصراف: '+error.message,'error');return;}
+    data.notifications.unshift('تم تسجيل انصرافك بعد التحقق من موقعك.');save();closeModal();openPage('attendance');toast('تم التحقق من الموقع وتسجيل الانصراف ✓');
+  }catch(error){console.error('completeCheckOut failed',error);toast('حدث خطأ أثناء تسجيل الانصراف: '+(error?.message||'حاول مرة أخرى'),'error');}
+  finally{attendanceBusy=false;const b=document.getElementById('checkBtn');if(b){b.disabled=!locationOk;b.innerHTML=b.dataset.oldText||'<i class="fa-solid fa-check"></i> تأكيد الانصراف';}}
 }
 
 

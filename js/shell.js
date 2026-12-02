@@ -231,6 +231,7 @@ function updateInstallButtons() {
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstallPrompt = e; updateInstallButtons(); });
 window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; updateInstallButtons(); toast('تم تثبيت التطبيق بنجاح'); });
 document.addEventListener('DOMContentLoaded', updateInstallButtons);
+window.addEventListener('load', () => setTimeout(updateInstallButtons, 500));
 
 async function installApp() {
   if (isStandalone()) { toast('التطبيق مثبت بالفعل على هذا الجهاز'); return; }
@@ -241,10 +242,12 @@ async function installApp() {
     return;
   }
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const safari = ios && /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios/i.test(navigator.userAgent);
+  const secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   openModal(`<div class="modal-head"><h3>تثبيت Milestones Group HR</h3><button class="close" onclick="closeModal()">×</button></div>
-  <div class="modal-body">${ios
-    ? '<ol style="padding-inline-start:20px;line-height:2.2"><li>اضغط على زر المشاركة <i class="fa-solid fa-arrow-up-from-bracket"></i> في أسفل Safari</li><li>اختر <b>إضافة إلى الشاشة الرئيسية</b></li><li>اضغط <b>إضافة</b></li></ol>'
-    : '<ol style="padding-inline-start:20px;line-height:2.2"><li>افتح قائمة المتصفح <b>⋮</b></li><li>اختر <b>تثبيت التطبيق</b> أو <b>إضافة إلى الشاشة الرئيسية</b></li></ol><p class="muted">لو الخيار لا يظهر، افتح الموقع من Chrome أو Edge.</p>'}</div>
+  <div class="modal-body">${!secure ? '<p class="error-text">يلزم فتح الموقع عبر HTTPS (اتصال آمن) حتى يعمل التثبيت. رابط HTTP أو فتح الملف مباشرة لا يدعمان تثبيت التطبيق.</p>' : ios
+    ? (safari ? '<p>على iPhone أو iPad:</p><ol style="padding-inline-start:20px;line-height:2.2"><li>اضغط زر المشاركة <i class="fa-solid fa-arrow-up-from-bracket"></i> في Safari.</li><li>اختر <b>إضافة إلى الشاشة الرئيسية</b>.</li><li>اضغط <b>إضافة</b>.</li></ol>' : '<p>لتثبيت التطبيق على iPhone أو iPad افتح هذا الرابط في <b>Safari</b> ثم اختر المشاركة ← <b>إضافة إلى الشاشة الرئيسية</b>.</p>')
+    : '<p>من Chrome أو Edge على الهاتف أو الكمبيوتر، استخدم قائمة المتصفح ثم <b>تثبيت التطبيق</b> أو <b>إضافة إلى الشاشة الرئيسية</b>. قد يظهر رمز التثبيت داخل شريط العنوان.</p><p class="muted">إذا لم يظهر الخيار، حدّث الصفحة بعد التأكد من HTTPS، ثم جرّب Chrome أو Edge محدّثًا. توفر التثبيت يعتمد على دعم المتصفح وسياساته.</p>'}</div>
   <div class="modal-foot"><button class="primary-btn" onclick="closeModal()">حسنًا</button></div>`);
 }
 
