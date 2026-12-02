@@ -12,8 +12,8 @@
   const isReady = () => !!session && ['manager', 'employee'].includes(session.role);
   const roleLabel = () => session?.role === 'manager' ? 'مساعد المدير' : 'مساعد الموظف';
   const suggestions = () => session?.role === 'manager'
-    ? ['إيه الطلبات المعلّقة؟', 'افتح كشف الرواتب', 'إيه قواعد التأخير؟', 'افتح الحضور']
-    : ['كام رصيد إجازاتي؟', 'إيه قواعد التأخير؟', 'افتح إجازاتي', 'إزاي أسجل الانصراف؟'];
+    ? ['اعرض الموظفين ورواتبهم', 'إيه الطلبات المعلّقة؟', 'افتح كشف الرواتب', 'افتح المأموريات']
+    : ['كام رصيد إجازاتي؟', 'اعرض دليل زملائي', 'إيه قواعد التأخير؟', 'إزاي أسجل الانصراف؟'];
 
   function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -142,7 +142,12 @@
     card.dataset.actionId = id;
     proposals.set(id, structuredClone(proposal));
 
-    if (proposal.type === 'submit_leave') {
+    if (proposal.type === 'manager_action') {
+      const labels = { employee_create: 'إضافة موظف', employee_update: 'تعديل بيانات موظف', payroll_upsert: 'حفظ كشف راتب', absence_decision: 'تسجيل خصم غياب', mission_save: 'حفظ مأمورية' };
+      const pretty = { employee_name: 'الموظف', employee_code: 'كود الموظف', full_name: 'الاسم', email: 'البريد', phone: 'الهاتف', department: 'القسم', job_title: 'المسمى الوظيفي', salary: 'الراتب', leave_balance_days: 'رصيد الإجازة (يوم)', month: 'الشهر', basic_salary: 'الراتب الأساسي', allowances: 'البدلات', overtime_hours: 'ساعات الإضافي', deductions: 'الخصم', deductions_reason: 'سبب الخصم', payroll_status: 'حالة الكشف', absence_date: 'تاريخ الغياب', deduction_days: 'أيام الخصم', manager_note: 'ملاحظة المدير', title: 'عنوان المأمورية', destination: 'الوجهة', purpose: 'الغرض', start_date: 'من تاريخ', end_date: 'إلى تاريخ', transportation: 'وسيلة النقل', expenses: 'المصروفات', mission_status: 'حالة المأمورية', can_create_missions: 'صلاحية إنشاء المأموريات' };
+      const fields = Object.entries(proposal).filter(([key, value]) => key !== 'type' && key !== 'action' && key !== 'employee_id' && key !== 'mission_id' && value !== undefined && value !== null && value !== '').map(([key, value]) => `<div><small>${escapeHtml(pretty[key] || key)}</small><b>${escapeHtml(typeof value === 'boolean' ? (value ? 'نعم' : 'لا') : value)}</b></div>`).join('');
+      card.innerHTML = `<div class="assistant-action-title"><i class="fa-solid fa-shield-halved"></i><b>مراجعة ${escapeHtml(labels[proposal.action] || 'الإجراء')}</b></div><div class="assistant-action-details">${fields || '<div><b>راجع الطلب قبل التأكيد</b></div>'}</div><p class="assistant-action-note">سيُتحقق من دورك وشركتك مجددًا عند التنفيذ. لا يمكن التراجع عن بعض التغييرات بعد الحفظ.</p><div class="assistant-action-buttons"><button type="button" class="assistant-confirm" data-confirm>تأكيد وحفظ</button><button type="button" class="assistant-cancel" data-cancel>إلغاء</button></div>`;
+    } else if (proposal.type === 'submit_leave') {
       card.innerHTML = `
         <div class="assistant-action-title"><i class="fa-solid fa-umbrella-beach"></i><b>مراجعة طلب إجازة</b></div>
         <p class="assistant-action-note">لن يُرسل الطلب إلا بعد ضغطك على «تأكيد الإرسال».</p>
@@ -182,7 +187,9 @@
     confirm.disabled = true;
     confirm.textContent = 'جارٍ الحفظ…';
     let payload = { ...action };
-    if (action.type === 'submit_leave') {
+      if (action.type === 'manager_action') {
+        payload = { type: 'manager_action', ...action };
+      } else if (action.type === 'submit_leave') {
       payload.start_date = card.querySelector('[data-field="start_date"]').value;
       payload.end_date = card.querySelector('[data-field="end_date"]').value;
       payload.reason = card.querySelector('[data-field="reason"]').value.trim();
@@ -209,7 +216,8 @@
       history.push({ role: 'assistant', content: result.answer || 'تم تنفيذ الإجراء.' });
       history = history.slice(-MAX_HISTORY);
       if (typeof toast === 'function') toast('تم تحديث الطلب بنجاح');
-      if (typeof openPage === 'function') openPage('leaves');
+      if (result.credentials && typeof window.showAssistantCredentials === 'function') window.showAssistantCredentials(result.credentials);
+      if (typeof openPage === 'function') openPage(action.type === 'leave_decision' ? 'leaves' : ({ employee_update: 'employees', employee_create: 'employees', payroll_upsert: 'payroll', absence_decision: 'payroll', mission_save: 'missions' }[action.action] || 'dashboard'));
     } catch (error) {
       confirm.disabled = false;
       confirm.textContent = original;
@@ -292,3 +300,22 @@
   window.initAssistant = initAssistant;
   window.destroyAssistant = destroyAssistant;
 })();
+
+// Credentials are rendered only in this manager-only modal; never append them to assistant history.
+window.showAssistantCredentials = function (data) {
+  if (session?.role !== 'manager' || !data?.temporary_password) return;
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  openModal(`<div class="modal-head"><h3>بيانات دخول الموظف — تظهر مرة واحدة</h3><button class="close" onclick="window.clearAssistantCredentials();closeModal()">×</button></div><div class="modal-body"><p>تم إنشاء الحساب. انسخ كلمة المرور وسلّمها للموظف بطريقة آمنة؛ لن تُحفظ في سجل المحادثة.</p><div class="form-group"><label>اسم الموظف</label><input class="form-control" readonly value="${esc(data.name)}"></div><div class="form-group"><label>البريد الإلكتروني</label><input class="form-control ltr" readonly value="${esc(data.email)}"></div><div class="form-group"><label>كلمة المرور المؤقتة</label><div class="password-copy-row"><input id="assistantTempPassword" type="password" class="form-control ltr" readonly value="${esc(data.temporary_password)}"><button id="assistantCopyPassword" type="button" class="primary-btn">نسخ</button></div></div><small class="muted">يُطلب من الموظف تغييرها عند أول دخول.</small></div><div class="modal-foot"><button class="primary-btn" onclick="window.clearAssistantCredentials();closeModal()">تم</button></div>`);
+  const backdrop = document.getElementById('modalBackdrop');
+  backdrop?.addEventListener('click', (event) => { if (event.target === backdrop) window.clearAssistantCredentials(); }, { once: true, capture: true });
+  document.getElementById('assistantCopyPassword')?.addEventListener('click', async () => {
+    const field = document.getElementById('assistantTempPassword');
+    try { await navigator.clipboard.writeText(field.value); toast('تم نسخ كلمة المرور المؤقتة'); }
+    catch { field.select(); document.execCommand('copy'); toast('تم نسخ كلمة المرور المؤقتة'); }
+  });
+};
+window.clearAssistantCredentials = function () {
+  const field = document.getElementById('assistantTempPassword');
+  if (field) field.value = '';
+};
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') window.clearAssistantCredentials?.(); }, true);
