@@ -179,6 +179,7 @@ function startApp(opts = {}) {
   else { app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); loginScreen.classList.add('leaving'); setTimeout(() => { if (session) loginScreen.style.display = 'none'; }, 650); }
   refreshHeader(); renderNav(); refreshNavBadges();
   openPage('dashboard');
+  if (typeof initAssistant === 'function') initAssistant();
   if (typeof isInviteFlow === 'function' && (isInviteFlow() || forcePasswordChange)) setTimeout(showInvitePasswordSetup, 450);
   if (typeof initNotifications === 'function') initNotifications();
   if (typeof applyLanguage === 'function') applyLanguage();
@@ -186,6 +187,7 @@ function startApp(opts = {}) {
 }
 
 async function logout() {
+  if (typeof destroyAssistant === 'function') destroyAssistant();
   if (typeof teardownNotifications === 'function') teardownNotifications();
   await supabaseClient.auth.signOut();
   session = null; data.employees = []; data.attendance = []; data.leaves = []; data.missions = []; data.notifications = [];
