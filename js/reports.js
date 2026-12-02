@@ -38,7 +38,6 @@ const REPORTS = {
     cols: [
       ['الموظف', personCell, (r) => r.full_name], ['القسم', (r) => esc(na(r.department)), (r) => r.department],
       ['رصيد الإجازات المستخدم', (r) => `${fmtNum(r.annual_used)} / ${fmtNum(r.annual_quota)}`, (r) => `${r.annual_used}/${r.annual_quota}`], ['رصيد الإجازات المتبقي', (r) => `<b>${fmtNum(r.annual_remaining)}</b>${r.annual_pending ? ` <small class="muted">(معلق ${fmtNum(r.annual_pending)})</small>` : ''}`, (r) => r.annual_remaining],
-      ['الطارئة: متبقي', (r) => `${fmtNum(r.emergency_remaining)} / ${fmtNum(r.emergency_quota)}`, (r) => `${r.emergency_remaining}/${r.emergency_quota}`], ['المرضية: متبقي', (r) => `${fmtNum(r.sick_remaining)} / ${fmtNum(r.sick_quota)}`, (r) => `${r.sick_remaining}/${r.sick_quota}`],
       ['أنواع أخرى (أيام)', (r) => fmtNum(r.other_days), (r) => r.other_days], ['عدد الطلبات', (r) => fmtNum(r.requests), (r) => r.requests],
     ],
     kpis: (rows) => [['الموظفون', fmtNum(rows.length)], ['إجازات مستخدمة', fmtNum(sumBy(rows, (r) => r.annual_used)) + ' يوم'], ['طلبات', fmtNum(sumBy(rows, (r) => r.requests))]],

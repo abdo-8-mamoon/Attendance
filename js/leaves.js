@@ -1,6 +1,6 @@
 /* Leaves — balances and rules come from the database (companies row); the database also validates every request. */
-const LEAVE_TYPES = ['إجازة سنوية', 'إجازة طارئة', 'إجازة مرضية', 'إجازة بدون راتب', 'إجازة أمومة', 'أخرى'];
-function leaveKey(type) { return /(طار|عارض)/.test(type) ? 'emergency' : /مرض/.test(type) ? 'sick' : /(سنو|اعتياد)/.test(type) ? 'annual' : 'other'; }
+const LEAVE_TYPES = ['إجازة سنوية', 'إجازة بدون راتب', 'إجازة أمومة', 'أخرى'];
+function leaveKey(type) { return 'annual'; }
 const LEAVE_STATUS = { pending: ['معلّقة', 'warning', 'fa-hourglass-half'], approved: ['مقبولة', 'success', 'fa-circle-check'], rejected: ['مرفوضة', 'danger', 'fa-circle-xmark'] };
 function leaveBadge(s) { const m = LEAVE_STATUS[s] || [s, 'muted', 'fa-circle']; return `<span class="badge ${m[1]}"><i class="fa-solid ${m[2]}"></i> ${m[0]}</span>`; }
 function leavePeriod(l) { const a = fmtDateAr(l.start_date, { day: 'numeric', month: 'short' }), b = fmtDateAr(l.end_date, { day: 'numeric', month: 'short', year: 'numeric' }); return l.start_date === l.end_date ? fmtDateAr(l.start_date) : `${a} ← ${b}`; }
@@ -76,8 +76,7 @@ async function lvLoadPage() {
 }
 
 function lvBalanceCell(l) {
-  const k = leaveKey(l.leave_type);
-  if (k === 'other') return '<span class="muted">بدون رصيد محدد</span>';
+  const k = 'annual';
   const b = _lv.bal.get(`${l.employee_id}|${k}|${l.start_date.slice(0, 4)}`); if (!b) return '—';
   if (l.status === 'pending') {
     const before = b.remaining + l.days;
@@ -138,7 +137,7 @@ async function openLeaveDetails(id) {
     <div class="form-group"><label>السبب</label><div class="info-tile">${esc(l.reason || '—')}</div></div>
     ${l.status === 'rejected' && l.rejection_reason ? `<div class="form-group"><label>سبب الرفض</label><div class="info-tile">${esc(l.rejection_reason)}</div></div>` : ''}
     <div class="form-group"><label>المرفق</label>${att}</div>
-    <label class="field-label">أرصدة الموظف لعام ${year}</label><div class="balance-grid" style="margin:0">${balanceCards(b.data || [])}</div>
+    <label class="field-label">رصيد الإجازات الموحد لعام ${year}</label><div class="balance-grid" style="margin:0">${balanceCards(b.data || [])}</div>
   </div>
   <div class="modal-foot">${l.status === 'pending' ? `<button class="danger-btn" onclick="closeModal();decideLeave('${l.id}','rejected')"><i class="fa-solid fa-xmark"></i> رفض</button><button class="primary-btn" onclick="closeModal();decideLeave('${l.id}','approved')"><i class="fa-solid fa-check"></i> موافقة</button>` : '<button class="ghost-btn" onclick="closeModal()">إغلاق</button>'}</div>`);
   document.getElementById('modal').classList.add('wide');
@@ -225,13 +224,12 @@ async function openLeaveRequest(id) {
 async function lrPreview() {
   const type = document.getElementById('lr-type').value, a = document.getElementById('lr-start').value, b = document.getElementById('lr-end').value, box = document.getElementById('lr-preview');
   if (!a || !b || b < a) { box.innerHTML = '<div class="pv bad"><small>تحقق من التواريخ</small><b>تاريخ النهاية قبل البداية</b></div>'; return; }
-  const days = workingDaysBetween(a, b, _le.rules || {}), key = leaveKey(type), year = a.slice(0, 4);
-  if (key === 'other') { box.innerHTML = `<div class="pv"><small>أيام العمل المطلوبة</small><b>${fmtNum(days)}</b></div><div class="pv"><small>الرصيد</small><b>بدون حد</b></div>`; return; }
+  const days = workingDaysBetween(a, b, _le.rules || {}), key = 'annual', year = a.slice(0, 4);
   if (!_lrBalCache[year]) { const r = await supabaseClient.rpc('leave_balances', { p_employee_ids: [_le.emp.id], p_year: Number(year) }); _lrBalCache[year] = r.data || []; }
   const bal = _lrBalCache[year].find((x) => x.policy_key === key) || { quota: 0, remaining: 0 };
   const editing = _lrEditing && leaveKey(_lrEditing.leave_type) === key && String(_lrEditing.start_date).slice(0, 4) === year && ['pending', 'approved'].includes(_lrEditing.status) ? _lrEditing.days : 0;
   const available = bal.remaining + editing, after = available - days, ok = days > 0 && after >= 0;
-  box.innerHTML = `<div class="pv"><small>أيام العمل المطلوبة</small><b>${fmtNum(days)}</b></div><div class="pv"><small>رصيدك المتاح</small><b>${fmtNum(available)}</b></div><div class="pv ${ok ? 'good' : 'bad'}"><small>${ok ? 'يتبقى بعد الطلب' : days <= 0 ? 'الفترة كلها عطلة' : 'الرصيد غير كافٍ'}</small><b>${days <= 0 ? '—' : fmtNum(Math.max(after, 0))}</b></div>`;
+  box.innerHTML = `<div class="pv"><small>أيام العمل المطلوبة</small><b>${fmtNum(days)}</b></div><div class="pv"><small>رصيد إجازاتك المتاح</small><b>${fmtNum(available)}</b></div><div class="pv ${ok ? 'good' : 'bad'}"><small>${ok ? 'يتبقى بعد الطلب' : days <= 0 ? 'الفترة كلها عطلة' : 'الرصيد غير كافٍ'}</small><b>${days <= 0 ? '—' : fmtNum(Math.max(after, 0))}</b></div>`;
 }
 
 async function saveMyLeave() {

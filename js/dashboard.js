@@ -193,7 +193,7 @@ async function employeeDashMount() {
 }
 
 /* rings for the three leave types (shared with the leaves page) */
-const LEAVE_META = { annual: { label: 'السنوية', icon: 'fa-umbrella-beach', color: 'var(--brand-2)' }, emergency: { label: 'الطارئة', icon: 'fa-bolt', color: 'var(--warning)' }, sick: { label: 'المرضية', icon: 'fa-notes-medical', color: 'var(--danger)' } };
+const LEAVE_META = { annual: { label: 'رصيد الإجازات', icon: 'fa-umbrella-beach', color: 'var(--brand-2)' } };
 function balanceCards(rows) {
   return ['annual', 'emergency', 'sick'].map((k) => {
     const b = rows.find((x) => x.policy_key === k) || { quota: 0, approved: 0, pending: 0, remaining: 0 };
