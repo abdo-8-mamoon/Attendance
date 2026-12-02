@@ -2,8 +2,8 @@
 let _rulesCache = null;
 async function companyRulesRow() {
   if (_rulesCache && _rulesCache.at > Date.now() - 300000 && _rulesCache.company === session.company_id) return _rulesCache.row;
-  const r = await supabaseClient.from('companies').select('work_start_time,work_end_time,late_grace_minutes,work_days,annual_leave_days,emergency_leave_days,sick_leave_days,late_deduction_per_day,absence_deduction_per_day').eq('id', session.company_id).maybeSingle();
-  _rulesCache = { at: Date.now(), company: session.company_id, row: {work_start_time:'09:00',work_end_time:'17:00',late_grace_minutes:30,work_days:[0,1,2,3,4],annual_leave_days:0,emergency_leave_days:0,sick_leave_days:0,late_deduction_per_day:0,absence_deduction_per_day:0} };
+  const r = await supabaseClient.from('companies').select('work_start_time,work_end_time,late_grace_minutes,work_days,late_deduction_per_day,absence_deduction_per_day').eq('id', session.company_id).maybeSingle();
+  _rulesCache = { at: Date.now(), company: session.company_id, row: {work_start_time:'09:00',work_end_time:'17:00',late_grace_minutes:30,work_days:[0,1,2,3,4],late_deduction_per_day:0,absence_deduction_per_day:0} };
   return _rulesCache.row;
 }
 function cairoMinutes(iso) { const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)).split(':'); return Number(p[0]) * 60 + Number(p[1]); }
@@ -154,6 +154,8 @@ async function employeeDashMount() {
   let timer = null;
   const load = async () => {
     if (currentPage !== 'dashboard' || !session) return;
+    const absenceSync = await supabaseClient.rpc('sync_absence_leave_balance_usage', { p_employee_ids: [emp.id] });
+    if (absenceSync.error) console.warn('تعذر تحديث استهلاك رصيد الغياب تلقائيًا:', absenceSync.error.message);
     const [todayRow, summary, bal, recent, missions, rules] = await Promise.all([
       supabaseClient.from('attendance').select('id,check_in,check_out,work_hours').eq('employee_id', emp.id).gte('check_in', cairoMidnightISO()).order('check_in', { ascending: false }).limit(1),
       supabaseClient.rpc('my_attendance_summary', { p_from: monthStart(today), p_to: today }),
@@ -192,10 +194,10 @@ async function employeeDashMount() {
   window.__pageCleanup = () => clearInterval(timer);
 }
 
-/* rings for the three leave types (shared with the leaves page) */
+/* Annual leave balance ring shared by the dashboard and leaves page. */
 const LEAVE_META = { annual: { label: 'رصيد الإجازات', icon: 'fa-umbrella-beach', color: 'var(--brand-2)' } };
 function balanceCards(rows) {
-  return ['annual', 'emergency', 'sick'].map((k) => {
+  return ['annual'].map((k) => {
     const b = rows.find((x) => x.policy_key === k) || { quota: 0, approved: 0, pending: 0, remaining: 0 };
     const p = b.quota ? Math.round((b.remaining / b.quota) * 100) : 0;
     return `<div class="balance-card"><div class="ring" style="--p:${p};--ring:${LEAVE_META[k].color}"><b>${fmtNum(b.remaining)}</b></div>

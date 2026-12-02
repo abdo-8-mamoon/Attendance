@@ -29,7 +29,11 @@ function leavesManagerRender() {
   </div>`;
 }
 
-async function leavesManagerMount() { await Promise.all([lvLoadCounts(), lvLoadPage()]); }
+async function leavesManagerMount() {
+  const sync = await supabaseClient.rpc('sync_absence_leave_balance_usage');
+  if (sync.error) console.warn('تعذر تحديث استهلاك رصيد الغياب تلقائيًا:', sync.error.message);
+  await Promise.all([lvLoadCounts(), lvLoadPage()]);
+}
 
 async function lvLoadCounts() {
   const today = cairoYMD();
@@ -161,6 +165,10 @@ function leavesEmployeeRender() {
 
 async function leavesEmployeeMount() {
   _le.emp = (await supabaseClient.from('employees').select('id,company_id').eq('profile_id', session.id).maybeSingle()).data;
+  if (_le.emp?.id) {
+    const sync = await supabaseClient.rpc('sync_absence_leave_balance_usage', { p_employee_ids: [_le.emp.id] });
+    if (sync.error) console.warn('تعذر تحديث استهلاك رصيد الغياب تلقائيًا:', sync.error.message);
+  }
   _le.rules = await companyRulesRow();
   await leReload();
 }
