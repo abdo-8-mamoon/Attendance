@@ -511,12 +511,12 @@ can_create_missions: session.role==='manager' && !!document.getElementById('m-mi
 if (!employee.phone) { toast('رقم الموبايل مطلوب لإرسال بيانات الدخول للموظف عبر واتساب', 'error'); return; }
       const result=await createEmployeeRequest(employee);
       if(result.duplicate){toast('يوجد موظف مسجل بهذا البريد الإلكتروني بالفعل','error');return;}
-      if(result.alreadyCreated){closeModal();await loadEmployeesLive();toast('تم إنشاء الموظف بالفعل. أعد تحميل القائمة؛ لم نعد إرسال الطلب حتى لا يتكرر الحساب.','warning');return;}
+      if(result.alreadyCreated){closeModal();await loadEmployeesLive();const created=data.employees.find(x=>String(x.email).toLowerCase()===employee.email);if(created?.dbId)await supabaseClient.from('employees').update({leave_balance_days:employee.leave_balance_days}).eq('id',created.dbId);toast('تم إنشاء الموظف بالفعل. أُعيد حفظ رصيد الإجازات؛ أعد تحميل القائمة إذا لم يظهر التحديث.','warning');return;}
       if(result.error){
         const detail=result.error?.context?.body?.error||result.error?.message||'خطأ غير معروف';
         toast('تعذر إنشاء الموظف: '+detail+' — جرّب مرة أخرى بعد لحظات.','error');return;
       }
-      closeModal();await loadEmployeesLive();
+      closeModal();await loadEmployeesLive();const created=data.employees.find(x=>String(x.email).toLowerCase()===employee.email);if(created?.dbId){const quotaSave=await supabaseClient.from('employees').update({leave_balance_days:employee.leave_balance_days}).eq('id',created.dbId);if(quotaSave.error)toast('تم إنشاء الحساب لكن تعذر حفظ رصيد الإجازة: '+quotaSave.error.message,'error');}
       showEmployeeCredentials('تم إنشاء الموظف',{...result.data,phone:result.data?.employee?.phone||employee.phone,name:result.data?.employee?.full_name||employee.full_name});
     } else {
       let result = await supabaseClient.from('employees').update(employee).eq('id', idx);
