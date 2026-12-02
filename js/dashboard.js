@@ -151,11 +151,11 @@ async function employeeDashMount() {
   if (!emp) { document.getElementById('empStats').innerHTML = emptyBlock('fa-user-slash', 'لم يتم ربط حسابك ببيانات موظف', 'تواصل مع مدير الشركة.'); return; }
   data.currentEmployeeId = emp.id;
   const today = cairoYMD();
+  const absenceSync = await supabaseClient.rpc('sync_absence_leave_balance_usage', { p_employee_ids: [emp.id] });
+  if (absenceSync.error) console.warn('تعذر تحديث استهلاك رصيد الغياب تلقائيًا:', absenceSync.error.message);
   let timer = null;
   const load = async () => {
     if (currentPage !== 'dashboard' || !session) return;
-    const absenceSync = await supabaseClient.rpc('sync_absence_leave_balance_usage', { p_employee_ids: [emp.id] });
-    if (absenceSync.error) console.warn('تعذر تحديث استهلاك رصيد الغياب تلقائيًا:', absenceSync.error.message);
     const [todayRow, summary, bal, recent, missions, rules] = await Promise.all([
       supabaseClient.from('attendance').select('id,check_in,check_out,work_hours').eq('employee_id', emp.id).gte('check_in', cairoMidnightISO()).order('check_in', { ascending: false }).limit(1),
       supabaseClient.rpc('my_attendance_summary', { p_from: monthStart(today), p_to: today }),
