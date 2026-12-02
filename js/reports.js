@@ -33,11 +33,11 @@ const REPORTS = {
     kpis: (rows) => [['موظفون غابوا', fmtNum(rows.length)], ['إجمالي أيام الغياب', fmtNum(sumBy(rows, (r) => r.absent_days))], ['أعلى غياب', fmtNum(Math.max(0, ...rows.map((r) => r.absent_days))) + ' يوم']],
   },
   leaves: {
-    title: 'الإجازات والأرصدة', icon: 'fa-umbrella-beach', color: 'purple', desc: 'رصيد كل موظف من الإجازة السنوية والطارئة والمرضية', period: 'year',
+    title: 'الإجازات والأرصدة', icon: 'fa-umbrella-beach', color: 'purple', desc: 'رصيد لكل موظف من رصيد الإجازات المحدد في ملفه', period: 'year',
     load: async (p) => supabaseClient.rpc('report_leaves', { p_year: p.year }),
     cols: [
       ['الموظف', personCell, (r) => r.full_name], ['القسم', (r) => esc(na(r.department)), (r) => r.department],
-      ['السنوية: مستخدم', (r) => `${fmtNum(r.annual_used)} / ${fmtNum(r.annual_quota)}`, (r) => `${r.annual_used}/${r.annual_quota}`], ['السنوية: متبقي', (r) => `<b>${fmtNum(r.annual_remaining)}</b>${r.annual_pending ? ` <small class="muted">(معلق ${r.annual_pending})</small>` : ''}`, (r) => r.annual_remaining],
+      ['رصيد الإجازات المستخدم', (r) => `${fmtNum(r.annual_used)} / ${fmtNum(r.annual_quota)}`, (r) => `${r.annual_used}/${r.annual_quota}`], ['رصيد الإجازات المتبقي', (r) => `<b>${fmtNum(r.annual_remaining)}</b>${r.annual_pending ? ` <small class="muted">(معلق ${fmtNum(r.annual_pending)})</small>` : ''}`, (r) => r.annual_remaining],
       ['الطارئة: متبقي', (r) => `${fmtNum(r.emergency_remaining)} / ${fmtNum(r.emergency_quota)}`, (r) => `${r.emergency_remaining}/${r.emergency_quota}`], ['المرضية: متبقي', (r) => `${fmtNum(r.sick_remaining)} / ${fmtNum(r.sick_quota)}`, (r) => `${r.sick_remaining}/${r.sick_quota}`],
       ['أنواع أخرى (أيام)', (r) => fmtNum(r.other_days), (r) => r.other_days], ['عدد الطلبات', (r) => fmtNum(r.requests), (r) => r.requests],
     ],
@@ -80,21 +80,22 @@ async function loadStandardPayrollReport(monthStartDate){
   await loadCompanyManagerContext();
   const start=String(monthStartDate||cairoYMD().slice(0,7)+'-01').slice(0,10),[year,month]=start.split('-').map(Number);
   const from=new Date(year,month-1,1),to=new Date(year,month,1),today=cairoYMD(),todayStart=new Date(`${today}T00:00:00`),endForCalc=to<todayStart?to:todayStart;
-  const [empQ,payQ,attQ,leaveQ,rules]=await Promise.all([
-    supabaseClient.from('employees').select('id,employee_code,full_name,department,salary,join_date,profile_id,status').eq('company_id',session.company_id).eq('status','active').order('full_name').limit(5000),
+  const [empQ,payQ,attQ,leaveQ,absenceQ,rules]=await Promise.all([
+    supabaseClient.from('employees').select('id,employee_code,full_name,department,salary,leave_balance_days,join_date,profile_id,status').eq('company_id',session.company_id).eq('status','active').order('full_name').limit(5000),
     supabaseClient.from('payroll_records').select('employee_id,basic_salary,allowances,overtime,deductions,net_salary,status,month').eq('company_id',session.company_id).gte('month',from.toISOString().slice(0,10)).lt('month',to.toISOString().slice(0,10)).limit(5000),
     supabaseClient.from('attendance').select('employee_id,check_in,status,source,late_minutes_override').eq('company_id',session.company_id).gte('check_in',from.toISOString()).lt('check_in',to.toISOString()).limit(20000),
-    supabaseClient.from('leaves').select('employee_id,employee_profile_id,start_date,end_date,status').eq('company_id',session.company_id).eq('status','approved').lte('start_date',to.toISOString().slice(0,10)).gte('end_date',from.toISOString().slice(0,10)).limit(5000),
+    supabaseClient.from('leaves').select('employee_id,employee_profile_id,start_date,end_date,status').eq('company_id',session.company_id).eq('status','approved').lte('start_date',`${year}-12-31`).gte('end_date',`${year}-01-01`).limit(5000),
+    supabaseClient.from('absence_deductions').select('employee_id,absence_date,notice_approved,deduction_days').eq('company_id',session.company_id).gte('absence_date',from.toISOString().slice(0,10)).lt('absence_date',to.toISOString().slice(0,10)).limit(5000),
     getCompanyRules(),
   ]);
   const error=empQ.error||payQ.error||attQ.error||leaveQ.error;if(error)return {data:null,error};
-  const workDays=Array.isArray(rules.workDays)?rules.workDays:[0,1,2,3,4],lateRate=0,absenceRate=0,pays=payQ.data||[],attendance=attQ.data||[],leaves=leaveQ.data||[];
+  const workDays=Array.isArray(rules.workDays)?rules.workDays:[0,1,2,3,4],lateRate=0,absenceRate=0,pays=payQ.data||[],attendance=attQ.data||[],leaves=leaveQ.data||[],absenceDecisions=Object.fromEntries((absenceQ.data||[]).map(x=>[`${x.employee_id}|${x.absence_date}`,x]));
   const rows=(empQ.data||[]).filter(e=>!companyManagerEmployeeIds.includes(String(e.id))).map(e=>{
     const rec=pays.find(r=>String(r.employee_id)===String(e.id)),join=e.join_date?new Date(`${e.join_date}T00:00:00`):from;
     const dayRows=attendance.filter(a=>String(a.employee_id)===String(e.id)),present=new Set(dayRows.map(a=>localDateKey(a.check_in))),late=new Set(dayRows.filter(a=>a.source==='mission'?Number(a.late_minutes_override||0)>0:(a.status==='late'||attendanceStatusFor(a.check_in,rules)==='late')).map(a=>localDateKey(a.check_in)));
-    const leaveDays=new Set();for(const l of leaves.filter(x=>String(x.employee_id)===String(e.id)||(e.profile_id&&String(x.employee_profile_id)===String(e.profile_id)))){const a=new Date(`${l.start_date}T12:00:00`),b=new Date(`${l.end_date}T12:00:00`);for(let d=new Date(Math.max(a,from));d<=b&&d<to;d.setDate(d.getDate()+1)){if(workDays.includes(d.getDay()))leaveDays.add(localDateKey(d));}}
-    const absent=[];for(let d=new Date(Math.max(join,from));d<endForCalc;d.setDate(d.getDate()+1)){const k=localDateKey(d);if(workDays.includes(d.getDay())&&!present.has(k)&&!leaveDays.has(k))absent.push(k);}
-    const basic=Number(e.salary||rec?.basic_salary||0),hourly=basic/30/8,allowances=Number(rec?.allowances||0),overtime=Number(rec?.overtime||0),lateDeduction=[...late].reduce((sum,k)=>{const a=dayRows.find(x=>localDateKey(x.check_in)===k);const t=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(a.check_in)),m=Number(t.slice(0,2))*60+Number(t.slice(3));return sum+(m>=600?basic/60:hourly)},0),absenceDeduction=absent.length*(basic/30),other=Number(rec?.deductions||0),deductions=lateDeduction+absenceDeduction+other;
+    const allocation=allocateApprovedLeave(leaves,{start:from,end:to},e.id,e.profile_id,e.leave_balance_days??21,workDays),leaveDays=allocation.paid;
+    const absent=[];for(let d=new Date(Math.max(join,from));d<endForCalc;d.setDate(d.getDate()+1)){const k=localDateKey(d);if(workDays.includes(d.getDay())&&!present.has(k)&&(!leaveDays.has(k)||allocation.over.has(k)))absent.push(k);}
+    const basic=Number(e.salary||rec?.basic_salary||0),hourly=basic/30/8,allowances=Number(rec?.allowances||0),overtime=Number(rec?.overtime||0),lateDeduction=[...late].reduce((sum,k)=>{const a=dayRows.find(x=>localDateKey(x.check_in)===k);const t=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(a.check_in)),m=Number(t.slice(0,2))*60+Number(t.slice(3));return sum+(m>=600?basic/60:hourly)},0),absenceDeduction=absent.reduce((sum,k)=>sum+((allocation.over.has(k)?1:(absenceDecisions[`${e.id}|${k}`]?.deduction_days||0))*(basic/30)),0),other=Number(rec?.deductions||0),deductions=lateDeduction+absenceDeduction+other;
     return {employee_id:e.id,employee_code:e.employee_code,full_name:e.full_name,department:e.department,basic_salary:basic,allowances,overtime,deductions,net_salary:basic+allowances+overtime-deductions,status:rec?.status||'pending',present_days:present.size,late_days:late.size,absent_days:absent.length,late_deduction:lateDeduction,absence_deduction:absenceDeduction,other_deductions:other};
   });
   return {data:rows,error:null};
