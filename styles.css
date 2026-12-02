@@ -540,3 +540,27 @@ html[dir="ltr"] body{font-family:'Cairo','Inter',system-ui,sans-serif}
 .assistant-root button:focus-visible,.assistant-root textarea:focus-visible,.assistant-root input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:700px){.assistant-root{inset-inline-end:12px;bottom:calc(82px + env(safe-area-inset-bottom,0px))}.assistant-launch{min-height:52px;padding:7px 13px 7px 10px;border-radius:17px}.assistant-launch-icon{width:36px;height:36px}.assistant-panel{bottom:64px;width:min(396px,calc(100vw - 24px));height:min(650px,calc(100dvh - 170px));min-height:360px;border-radius:21px}.assistant-messages{padding:13px 11px 6px}.assistant-composer{padding:8px 10px}.assistant-suggestions{padding-inline:10px}}
 @media(prefers-reduced-motion:reduce){.assistant-root *{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+
+/* ---------- Assistant floating robot mascot ---------- */
+.assistant-launch{isolation:isolate;overflow:visible;min-height:66px;padding:6px 15px 6px 8px;border:1px solid rgba(255,255,255,.23);border-radius:23px;background:linear-gradient(135deg,#5148e8 0%,#3A33A0 48%,#29235F 100%);box-shadow:0 14px 34px rgba(35,30,100,.32)}
+.assistant-launch::before{content:"";position:absolute;inset:-7px;z-index:-1;border-radius:28px;background:radial-gradient(ellipse at 50% 50%,rgba(190,215,59,.44),rgba(81,72,232,.16) 54%,transparent 76%);filter:blur(10px);opacity:.72;animation:assistantGlow 3.2s ease-in-out infinite}
+.assistant-launch:hover,.assistant-launch.active{transform:translateY(-2px);box-shadow:0 18px 40px rgba(35,30,100,.4)}
+.assistant-bot-orbit{position:relative;width:56px;height:56px;flex:none;display:grid;place-items:center;animation:assistantBotFloat 3.6s ease-in-out infinite}
+.assistant-bot-orbit::before{content:"";position:absolute;inset:2px;border:1px dashed rgba(213,241,91,.62);border-radius:50%;animation:assistantBotOrbit 12s linear infinite}
+.assistant-bot-frame{position:relative;z-index:1;width:48px;height:48px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.78);border-radius:18px;background:linear-gradient(145deg,#fff,#e9e8ff);box-shadow:0 5px 14px rgba(10,8,55,.2),inset 0 1px 0 #fff}
+.assistant-bot-svg{display:block;width:45px;height:45px;overflow:visible}
+.assistant-mark-bot{background:rgba(255,255,255,.13)}
+.assistant-mark .assistant-bot-svg{width:34px;height:34px}
+.assistant-bot-eye{transform-box:fill-box;transform-origin:center;animation:assistantBotBlink 5.4s ease-in-out infinite}
+.assistant-bot-spark{position:absolute;top:3px;inset-inline-start:1px;z-index:2;width:10px;height:10px;background:#e8f77f;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);filter:drop-shadow(0 0 5px rgba(232,247,127,.75));animation:assistantSparkle 2.8s ease-in-out infinite}
+.assistant-launch-copy{display:flex;flex-direction:column;gap:2px;min-width:72px;direction:ltr;text-align:left;line-height:1.08}
+.assistant-launch-copy b{font-size:.94rem;letter-spacing:.2px}
+.assistant-launch-copy small{direction:rtl;text-align:right;color:rgba(255,255,255,.76);font-size:.68rem;font-weight:600;white-space:nowrap}
+@keyframes assistantBotFloat{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-5px) rotate(1.5deg)}}
+@keyframes assistantBotOrbit{to{transform:rotate(360deg)}}
+@keyframes assistantGlow{0%,100%{opacity:.46;transform:scale(.96)}50%{opacity:.88;transform:scale(1.04)}}
+@keyframes assistantBotBlink{0%,91%,100%{transform:scaleY(1)}93%,95%{transform:scaleY(.12)}}
+@keyframes assistantSparkle{0%,100%{opacity:.25;transform:scale(.62) rotate(-25deg)}48%{opacity:1;transform:scale(1.08) rotate(18deg)}}
+@media(max-width:700px){.assistant-launch{min-height:59px;padding:5px 12px 5px 7px;border-radius:20px}.assistant-bot-orbit{width:51px;height:51px}.assistant-bot-frame{width:45px;height:45px;border-radius:16px}.assistant-bot-svg{width:42px;height:42px}.assistant-launch-copy{min-width:68px}.assistant-launch-copy b{font-size:.88rem}}
+@media(prefers-reduced-motion:reduce){.assistant-root *::before,.assistant-root *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

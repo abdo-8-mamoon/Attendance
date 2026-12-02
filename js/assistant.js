@@ -19,6 +19,18 @@
     return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  function assistantBotSvg() {
+    return `<svg class="assistant-bot-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false">
+      <path d="M32 9v6" stroke="#BED73B" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="7" r="3.5" fill="#BED73B"/>
+      <path d="M12 29H8m48 0h-4" stroke="#A9A5E7" stroke-width="3" stroke-linecap="round"/>
+      <rect x="12" y="15" width="40" height="35" rx="13" fill="#F7F7FF" stroke="#C9C6F3" stroke-width="1.5"/>
+      <rect x="17" y="21" width="30" height="21" rx="9" fill="#29235F"/>
+      <circle class="assistant-bot-eye" cx="25.5" cy="31" r="3" fill="#D7F15F"/><circle class="assistant-bot-eye" cx="38.5" cy="31" r="3" fill="#D7F15F"/>
+      <path d="M27.5 37.5q4.5 4.2 9 0" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <rect x="23" y="47" width="18" height="5" rx="2.5" fill="#BED73B"/><circle cx="27" cy="49.5" r="1" fill="#29235F"/><circle cx="37" cy="49.5" r="1" fill="#29235F"/>
+    </svg>`;
+  }
+
   function createWidget() {
     const el = root();
     if (!el || !isReady()) return;
@@ -26,7 +38,7 @@
     el.innerHTML = `
       <section class="assistant-panel" id="assistantPanel" aria-label="${roleLabel()}" aria-hidden="true">
         <header class="assistant-head">
-          <div class="assistant-brand"><span class="assistant-mark"><i class="fa-solid fa-wand-magic-sparkles"></i></span><div><b>${roleLabel()}</b><small>مساعد Milestones HR</small></div></div>
+          <div class="assistant-brand"><span class="assistant-mark assistant-mark-bot">${assistantBotSvg()}</span><div><b>Assistant</b><small>${roleLabel()} • Milestones HR</small></div></div>
           <div class="assistant-head-actions"><button type="button" class="assistant-head-btn" id="assistantNew" title="محادثة جديدة" aria-label="محادثة جديدة"><i class="fa-solid fa-rotate-right"></i></button><button type="button" class="assistant-head-btn" id="assistantClose" title="إغلاق" aria-label="إغلاق المساعد"><i class="fa-solid fa-minus"></i></button></div>
         </header>
         <div class="assistant-trust"><i class="fa-solid fa-shield-halved"></i><span>إجابات وصلاحيات مناسبة لحسابك</span><span class="assistant-live-dot"></span></div>
@@ -38,8 +50,9 @@
         </form>
         <div class="assistant-footnote">قدّم المساعد المهام كتأكيد قبل تنفيذها</div>
       </section>
-      <button type="button" class="assistant-launch" id="assistantLaunch" aria-label="افتح ${roleLabel()}" aria-expanded="false">
-        <span class="assistant-launch-icon"><i class="fa-solid fa-sparkles"></i></span><span>${roleLabel()}</span><span class="assistant-launch-pulse"></span>
+      <button type="button" class="assistant-launch" id="assistantLaunch" aria-label="افتح Assistant — ${roleLabel()}" title="Assistant" aria-expanded="false">
+        <span class="assistant-bot-orbit" aria-hidden="true"><span class="assistant-bot-frame">${assistantBotSvg()}</span><span class="assistant-bot-spark"></span></span>
+        <span class="assistant-launch-copy"><b>Assistant</b><small>${roleLabel()}</small></span><span class="assistant-launch-pulse" aria-hidden="true"></span>
       </button>`;
 
     el.querySelector('#assistantLaunch').addEventListener('click', togglePanel);
