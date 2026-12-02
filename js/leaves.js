@@ -153,13 +153,14 @@ async function openLeaveAttachment(path) {
 }
 
 /* =============================== employee =============================== */
-let _le = { rows: [], tab: 'all', emp: null, bal: [], rules: null };
+let _le = { rows: [], absences: [], absenceError: null, tab: 'all', emp: null, bal: [], rules: null };
 
 function leavesEmployeeRender() {
   return `
   <div class="page-head"><div><h1>إجازاتي</h1><p>رصيدك محسوب تلقائيًا حسب اللائحة الداخلية للشركة.</p></div><div class="head-actions"><button class="primary-btn" onclick="openLeaveRequest()"><i class="fa-solid fa-plus"></i> طلب إجازة جديد</button></div></div>
   <div class="balance-grid" id="leBalances">${skeletonRows(1, 96)}</div>
-  <div class="card"><div class="toolbar"><div class="tabs" id="leTabs"></div></div><div id="leList">${skeletonRows(4, 60)}</div></div>`;
+  <div class="card"><div class="toolbar"><div class="tabs" id="leTabs"></div></div><div id="leList">${skeletonRows(4, 60)}</div></div>
+  <div class="card" style="margin-top:16px"><div style="margin-bottom:14px"><h2 style="margin:0 0 6px">أيام الغياب</h2><p class="muted" style="margin:0">تظهر هنا أيام الغياب المسجلة على حسابك بعد انتهاء الدوام بتوقيت القاهرة.</p></div><div id="leAbsenceList">${skeletonRows(2, 56)}</div></div>`;
 }
 
 async function leavesEmployeeMount() {
@@ -174,11 +175,12 @@ async function leavesEmployeeMount() {
 
 async function leReload() {
   if (!_le.emp) { const el = document.getElementById('leList'); if (el) el.innerHTML = emptyBlock('fa-user-slash', 'لا يوجد ملف موظف مرتبط بحسابك'); return; }
-  const [rows, bal] = await Promise.all([
+  const [rows, bal, absences] = await Promise.all([
     fetchAllRows(() => supabaseClient.from('leaves').select('*').eq('employee_id', _le.emp.id).order('created_at', { ascending: false })),
     supabaseClient.rpc('leave_balances', { p_employee_ids: [_le.emp.id], p_year: null }),
+    fetchAllRows(() => supabaseClient.from('absence_deductions').select('absence_date').eq('employee_id', _le.emp.id).order('absence_date', { ascending: false })),
   ]);
-  _le.rows = rows.data || []; _le.bal = bal.data || [];
+  _le.rows = rows.data || []; _le.absences = absences.data || []; _le.absenceError = absences.error || null; _le.bal = bal.data || [];
   const bEl = document.getElementById('leBalances'); if (bEl) bEl.innerHTML = balanceCards(_le.bal);
   leRender();
 }
@@ -186,6 +188,7 @@ async function leReload() {
 function leSetTab(k) { _le.tab = k; leRender(); }
 function leRender() {
   const list = document.getElementById('leList'); if (!list) return;
+  leRenderAbsences();
   const c = { all: _le.rows.length, pending: 0, approved: 0, rejected: 0 }; _le.rows.forEach((l) => { c[l.status] = (c[l.status] || 0) + 1; });
   document.getElementById('leTabs').innerHTML = [['all', 'الكل'], ['pending', 'معلّقة'], ['approved', 'مقبولة'], ['rejected', 'مرفوضة']].map(([k, l]) => `<button class="tab ${_le.tab === k ? 'active' : ''}" onclick="leSetTab('${k}')">${l} <span class="n">${fmtNum(c[k] || 0)}</span></button>`).join('');
   const rows = _le.tab === 'all' ? _le.rows : _le.rows.filter((l) => l.status === _le.tab);
@@ -197,6 +200,13 @@ function leRender() {
     <td>${leaveBadge(l.status)}${l.status === 'rejected' && l.rejection_reason ? `<br><small class="muted">السبب: ${esc(l.rejection_reason)}</small>` : ''}</td>
     <td style="white-space:nowrap"><button class="action-btn" title="التفاصيل الكاملة" onclick="openMyLeaveDetails('${l.id}')"><i class="fa-solid fa-eye"></i></button>${l.status === 'pending' ? `<button class="action-btn" title="تعديل" onclick="openLeaveRequest('${l.id}')"><i class="fa-solid fa-pen"></i></button><button class="action-btn danger" title="حذف" onclick="deleteMyLeave('${l.id}')"><i class="fa-solid fa-trash"></i></button>` : ''}</td>
   </tr>`).join('')}</tbody></table></div>`;
+}
+
+function leRenderAbsences() {
+  const box = document.getElementById('leAbsenceList'); if (!box) return;
+  if (_le.absenceError) { box.innerHTML = emptyBlock('fa-triangle-exclamation', 'تعذر تحميل أيام الغياب', ''); return; }
+  if (!_le.absences.length) { box.innerHTML = emptyBlock('fa-circle-check', 'لا توجد أيام غياب مسجلة', 'لن يُحتسب غياب اليوم قبل نهاية الدوام الساعة 5 مساءً بتوقيت القاهرة.'); return; }
+  box.innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>أيام الغياب المسجلة</th></tr></thead><tbody>${_le.absences.map((a) => `<tr><td><span class="badge danger"><i class="fa-solid fa-user-xmark"></i> غاب يوم ${esc(fmtDateAr(a.absence_date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span></td></tr>`).join('')}</tbody></table></div>`;
 }
 
 async function openMyLeaveDetails(id) {
