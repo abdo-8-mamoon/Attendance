@@ -41,7 +41,7 @@ const REPORTS = {
       ['الطارئة: متبقي', (r) => `${fmtNum(r.emergency_remaining)} / ${fmtNum(r.emergency_quota)}`, (r) => `${r.emergency_remaining}/${r.emergency_quota}`], ['المرضية: متبقي', (r) => `${fmtNum(r.sick_remaining)} / ${fmtNum(r.sick_quota)}`, (r) => `${r.sick_remaining}/${r.sick_quota}`],
       ['أنواع أخرى (أيام)', (r) => fmtNum(r.other_days), (r) => r.other_days], ['عدد الطلبات', (r) => fmtNum(r.requests), (r) => r.requests],
     ],
-    kpis: (rows) => [['الموظفون', fmtNum(rows.length)], ['إجازات سنوية مستخدمة', fmtNum(sumBy(rows, (r) => r.annual_used)) + ' يوم'], ['طارئة مستخدمة', fmtNum(sumBy(rows, (r) => r.emergency_used)) + ' يوم'], ['مرضية مستخدمة', fmtNum(sumBy(rows, (r) => r.sick_used)) + ' يوم'], ['طلبات', fmtNum(sumBy(rows, (r) => r.requests))]],
+    kpis: (rows) => [['الموظفون', fmtNum(rows.length)], ['إجازات مستخدمة', fmtNum(sumBy(rows, (r) => r.annual_used)) + ' يوم'], ['طلبات', fmtNum(sumBy(rows, (r) => r.requests))]],
   },
   payroll: {
     title: 'كشف الرواتب', icon: 'fa-wallet', color: 'green', desc: 'رواتب الموظفين والبدلات والخصومات والصافي محسوبة شهريًا', period: 'month',
@@ -88,13 +88,13 @@ async function loadStandardPayrollReport(monthStartDate){
     getCompanyRules(),
   ]);
   const error=empQ.error||payQ.error||attQ.error||leaveQ.error;if(error)return {data:null,error};
-  const workDays=Array.isArray(rules.workDays)?rules.workDays:[0,1,2,3,4],lateRate=Number(rules.late??100),absenceRate=Number(rules.absence??500),pays=payQ.data||[],attendance=attQ.data||[],leaves=leaveQ.data||[];
+  const workDays=Array.isArray(rules.workDays)?rules.workDays:[0,1,2,3,4],lateRate=0,absenceRate=0,pays=payQ.data||[],attendance=attQ.data||[],leaves=leaveQ.data||[];
   const rows=(empQ.data||[]).filter(e=>!companyManagerEmployeeIds.includes(String(e.id))).map(e=>{
     const rec=pays.find(r=>String(r.employee_id)===String(e.id)),join=e.join_date?new Date(`${e.join_date}T00:00:00`):from;
     const dayRows=attendance.filter(a=>String(a.employee_id)===String(e.id)),present=new Set(dayRows.map(a=>localDateKey(a.check_in))),late=new Set(dayRows.filter(a=>a.source==='mission'?Number(a.late_minutes_override||0)>0:(a.status==='late'||attendanceStatusFor(a.check_in,rules)==='late')).map(a=>localDateKey(a.check_in)));
     const leaveDays=new Set();for(const l of leaves.filter(x=>String(x.employee_id)===String(e.id)||(e.profile_id&&String(x.employee_profile_id)===String(e.profile_id)))){const a=new Date(`${l.start_date}T12:00:00`),b=new Date(`${l.end_date}T12:00:00`);for(let d=new Date(Math.max(a,from));d<=b&&d<to;d.setDate(d.getDate()+1)){if(workDays.includes(d.getDay()))leaveDays.add(localDateKey(d));}}
     const absent=[];for(let d=new Date(Math.max(join,from));d<endForCalc;d.setDate(d.getDate()+1)){const k=localDateKey(d);if(workDays.includes(d.getDay())&&!present.has(k)&&!leaveDays.has(k))absent.push(k);}
-    const basic=Number(e.salary||rec?.basic_salary||0),allowances=Number(rec?.allowances||0),overtime=Number(rec?.overtime||0),lateDeduction=late.size*lateRate,absenceDeduction=absent.length*absenceRate,other=Number(rec?.deductions||0),deductions=lateDeduction+absenceDeduction+other;
+    const basic=Number(e.salary||rec?.basic_salary||0),hourly=basic/30/8,allowances=Number(rec?.allowances||0),overtime=Number(rec?.overtime||0),lateDeduction=[...late].reduce((sum,k)=>{const a=dayRows.find(x=>localDateKey(x.check_in)===k);const t=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(a.check_in)),m=Number(t.slice(0,2))*60+Number(t.slice(3));return sum+(m>=600?basic/60:hourly)},0),absenceDeduction=absent.length*(basic/30),other=Number(rec?.deductions||0),deductions=lateDeduction+absenceDeduction+other;
     return {employee_id:e.id,employee_code:e.employee_code,full_name:e.full_name,department:e.department,basic_salary:basic,allowances,overtime,deductions,net_salary:basic+allowances+overtime-deductions,status:rec?.status||'pending',present_days:present.size,late_days:late.size,absent_days:absent.length,late_deduction:lateDeduction,absence_deduction:absenceDeduction,other_deductions:other};
   });
   return {data:rows,error:null};

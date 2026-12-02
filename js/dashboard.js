@@ -3,7 +3,7 @@ let _rulesCache = null;
 async function companyRulesRow() {
   if (_rulesCache && _rulesCache.at > Date.now() - 300000 && _rulesCache.company === session.company_id) return _rulesCache.row;
   const r = await supabaseClient.from('companies').select('work_start_time,work_end_time,late_grace_minutes,work_days,annual_leave_days,emergency_leave_days,sick_leave_days,late_deduction_per_day,absence_deduction_per_day').eq('id', session.company_id).maybeSingle();
-  _rulesCache = { at: Date.now(), company: session.company_id, row: r.data || {} };
+  _rulesCache = { at: Date.now(), company: session.company_id, row: {work_start_time:'09:00',work_end_time:'17:00',late_grace_minutes:30,work_days:[0,1,2,3,4],annual_leave_days:0,emergency_leave_days:0,sick_leave_days:0,late_deduction_per_day:0,absence_deduction_per_day:0} };
   return _rulesCache.row;
 }
 function cairoMinutes(iso) { const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)).split(':'); return Number(p[0]) * 60 + Number(p[1]); }
@@ -205,6 +205,7 @@ function balanceCards(rows) {
 
 /* employee payroll page: the basic salary is always visible and read-only */
 function salaryHeroHtml(e) {
-  return `<div class="salary-hero"><div class="salary-main"><small>الراتب الأساسي الشهري</small><div class="big">${fmtMoney(e.salary)}</div><span class="lock"><i class="fa-solid fa-lock"></i> للعرض فقط — لا يمكن تعديله</span></div>
+  const hour=Number(e.salary||0)/30/8;
+  return `<div class="salary-hero"><div class="salary-main"><small>الراتب الأساسي الشهري</small><div class="big">${fmtMoney(e.salary)}</div><span class="lock"><i class="fa-solid fa-lock"></i> للعرض فقط — لا يمكن تعديله</span><p>أجر الساعة: <b>${fmtMoney(hour)}</b> • أجر ساعة الإضافي: <b>${fmtMoney(hour*1.5)}</b></p></div>
   <div class="card" style="display:flex;flex-direction:column;justify-content:center;gap:6px"><b>تفاصيل راتبك الكاملة</b><span class="muted">الخصومات والإضافات محسوبة تلقائيًا من حضورك وإجازاتك حسب اللائحة الداخلية. اضغط على أي شهر في الجدول لعرض الحساب اليومي الكامل.</span></div></div>`;
 }
