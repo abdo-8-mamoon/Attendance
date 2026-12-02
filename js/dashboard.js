@@ -179,7 +179,7 @@ async function employeeDashMount() {
       statCard('fa-hourglass-half', 'purple', 'ساعات اليوم', state === 'none' ? '—' : (Math.round(elapsedH * 10) / 10) + ' س', state === 'in' ? 'تُحسب حتى الآن' : ''),
       statCard('fa-calendar-check', 'green', 'أيام الحضور هذا الشهر', `${fmtNum(s.present_days || 0)}<small style="font-size:.9rem;color:var(--muted)"> / ${fmtNum(s.expected_days || 0)}</small>`),
       statCard('fa-clock', 'orange', 'مرات التأخير هذا الشهر', fmtNum(s.late_days || 0), s.late_minutes ? `إجمالي ${fmtNum(s.late_minutes)} دقيقة` : 'ممتاز، استمر!'),
-      statCard('fa-umbrella-beach', 'blue', 'المتبقي من إجازتي السنوية', annual ? fmtNum(annual.remaining) + ' يوم' : '—', annual ? `من ${fmtNum(annual.quota)} يوم` : ''),
+      statCard('fa-umbrella-beach', 'blue', 'رصيد إجازاتي المتاح', annual ? fmtNum(annual.remaining) + ' يوم' : '—', annual ? `من ${fmtNum(annual.quota)} يوم` : ''),
     ].join('');
     document.getElementById('empBalances').innerHTML = balanceCards(bal.data || []);
     document.getElementById('empSalary').innerHTML = `<div class="salary-main" style="padding:20px"><small>الراتب الأساسي الشهري</small><div class="big">${fmtMoney(emp.salary)}</div><span class="lock"><i class="fa-solid fa-lock"></i> للعرض فقط</span></div>`;

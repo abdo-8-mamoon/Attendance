@@ -1,5 +1,4 @@
 /* Leaves — balances and rules come from the database (companies row); the database also validates every request. */
-const LEAVE_TYPES = ['إجازة سنوية', 'إجازة بدون راتب', 'إجازة أمومة', 'أخرى'];
 function leaveKey(type) { return 'annual'; }
 const LEAVE_STATUS = { pending: ['معلّقة', 'warning', 'fa-hourglass-half'], approved: ['مقبولة', 'success', 'fa-circle-check'], rejected: ['مرفوضة', 'danger', 'fa-circle-xmark'] };
 function leaveBadge(s) { const m = LEAVE_STATUS[s] || [s, 'muted', 'fa-circle']; return `<span class="badge ${m[1]}"><i class="fa-solid ${m[2]}"></i> ${m[0]}</span>`; }
@@ -176,7 +175,7 @@ async function leavesEmployeeMount() {
 async function leReload() {
   if (!_le.emp) { const el = document.getElementById('leList'); if (el) el.innerHTML = emptyBlock('fa-user-slash', 'لا يوجد ملف موظف مرتبط بحسابك'); return; }
   const [rows, bal] = await Promise.all([
-    supabaseClient.from('leaves').select('*').eq('employee_id', _le.emp.id).order('created_at', { ascending: false }).limit(200),
+    fetchAllRows(() => supabaseClient.from('leaves').select('*').eq('employee_id', _le.emp.id).order('created_at', { ascending: false })),
     supabaseClient.rpc('leave_balances', { p_employee_ids: [_le.emp.id], p_year: null }),
   ]);
   _le.rows = rows.data || []; _le.bal = bal.data || [];
@@ -191,14 +190,24 @@ function leRender() {
   document.getElementById('leTabs').innerHTML = [['all', 'الكل'], ['pending', 'معلّقة'], ['approved', 'مقبولة'], ['rejected', 'مرفوضة']].map(([k, l]) => `<button class="tab ${_le.tab === k ? 'active' : ''}" onclick="leSetTab('${k}')">${l} <span class="n">${fmtNum(c[k] || 0)}</span></button>`).join('');
   const rows = _le.tab === 'all' ? _le.rows : _le.rows.filter((l) => l.status === _le.tab);
   if (!rows.length) { list.innerHTML = emptyBlock('fa-umbrella-beach', 'لا توجد طلبات هنا', 'اضغط "طلب إجازة جديد" لتقديم أول طلب.'); return; }
-  list.innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>نوع الإجازة</th><th>الفترة</th><th>الأيام</th><th>السبب</th><th>الحالة</th><th></th></tr></thead><tbody>${rows.map((l) => `<tr>
-    <td><b>${esc(l.leave_type)}</b>${l.attachment_path ? ' <i class="fa-solid fa-paperclip muted"></i>' : ''}<br><small class="muted">قُدّم ${esc(timeAgo(l.created_at))}</small></td>
+  list.innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>الطلب</th><th>الفترة</th><th>الأيام</th><th>السبب</th><th>الحالة</th><th></th></tr></thead><tbody>${rows.map((l) => `<tr>
+    <td><b>إجازة</b>${l.attachment_path ? ' <i class="fa-solid fa-paperclip muted"></i>' : ''}<br><small class="muted">قُدّم ${esc(timeAgo(l.created_at))}</small></td>
     <td>${esc(leavePeriod(l))}</td><td class="num"><b>${fmtNum(l.days)}</b></td>
     <td style="max-width:240px">${esc(l.reason || '—')}</td>
     <td>${leaveBadge(l.status)}${l.status === 'rejected' && l.rejection_reason ? `<br><small class="muted">السبب: ${esc(l.rejection_reason)}</small>` : ''}</td>
-    <td style="white-space:nowrap">${l.attachment_path ? `<button class="action-btn" title="المرفق" onclick="openLeaveAttachment('${jsq(l.attachment_path)}')"><i class="fa-solid fa-paperclip"></i></button>` : ''}${l.status === 'pending' ? `<button class="action-btn" title="تعديل" onclick="openLeaveRequest('${l.id}')"><i class="fa-solid fa-pen"></i></button><button class="action-btn danger" title="حذف" onclick="deleteMyLeave('${l.id}')"><i class="fa-solid fa-trash"></i></button>` : ''}</td>
+    <td style="white-space:nowrap"><button class="action-btn" title="التفاصيل الكاملة" onclick="openMyLeaveDetails('${l.id}')"><i class="fa-solid fa-eye"></i></button>${l.status === 'pending' ? `<button class="action-btn" title="تعديل" onclick="openLeaveRequest('${l.id}')"><i class="fa-solid fa-pen"></i></button><button class="action-btn danger" title="حذف" onclick="deleteMyLeave('${l.id}')"><i class="fa-solid fa-trash"></i></button>` : ''}</td>
   </tr>`).join('')}</tbody></table></div>`;
 }
+
+async function openMyLeaveDetails(id) {
+  const l = _le.rows.find(x => String(x.id) === String(id));
+  if (!l) { toast('تعذر العثور على طلب الإجازة', 'error'); return; }
+  const attachment = l.attachment_path ? `<button class="ghost-btn sm" onclick="openLeaveAttachment('${jsq(l.attachment_path)}')"><i class="fa-solid fa-paperclip"></i> عرض المرفق</button>` : '<span class="muted">لا يوجد مرفق</span>';
+  const submitted = l.created_at ? fmtDateAr(l.created_at.slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+  openModal(`<div class="modal-head"><h3>تفاصيل طلب الإجازة</h3><button class="close" onclick="closeModal()">×</button></div><div class="modal-body"><div class="info-grid" style="margin-bottom:16px"><div class="info-tile"><small>الطلب</small><b>إجازة</b></div><div class="info-tile"><small>الفترة</small><b>${esc(leavePeriod(l))}</b></div><div class="info-tile"><small>أيام العمل</small><b>${fmtNum(l.days)} يوم</b></div><div class="info-tile"><small>الحالة</small><b>${leaveBadge(l.status)}</b></div><div class="info-tile"><small>تاريخ التقديم</small><b>${esc(submitted)}</b></div></div><div class="form-group"><label>السبب</label><div class="info-tile">${esc(l.reason || 'لم يُذكر سبب')}</div></div>${l.status === 'rejected' ? `<div class="form-group"><label>سبب الرفض</label><div class="info-tile">${esc(l.rejection_reason || 'لم يُسجل سبب للرفض')}</div></div>` : ''}<div class="form-group"><label>المرفق</label>${attachment}</div></div><div class="modal-foot">${l.status === 'pending' ? `<button class="ghost-btn" onclick="closeModal();openLeaveRequest('${l.id}')">تعديل الطلب</button><button class="danger-btn" onclick="closeModal();deleteMyLeave('${l.id}')">حذف الطلب</button>` : ''}<button class="ghost-btn" onclick="closeModal()">إغلاق</button></div>`);
+}
+
+
 
 /* working days between two dates according to the company rules (same rule the database applies) */
 function workingDaysBetween(a, b, rules) {
@@ -216,7 +225,7 @@ async function openLeaveRequest(id) {
   const l = _lrEditing || {}, today = cairoYMD();
   openModal(`<div class="modal-head"><h3>${_lrEditing ? 'تعديل طلب الإجازة' : 'طلب إجازة جديد'}</h3><button class="close" onclick="closeModal()">×</button></div>
   <div class="modal-body">
-    <div class="form-group"><label>نوع الإجازة</label><select id="lr-type" class="form-control" onchange="lrPreview()">${LEAVE_TYPES.map((x) => `<option ${l.leave_type === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+    <div class="info-tile" style="margin-bottom:14px"><b>نوع الطلب: إجازة</b></div>
     <div class="form-grid"><div class="form-group"><label>من تاريخ</label><input id="lr-start" type="date" class="form-control ltr" value="${esc(l.start_date || today)}" onchange="lrPreview()"></div>
     <div class="form-group"><label>إلى تاريخ</label><input id="lr-end" type="date" class="form-control ltr" value="${esc(l.end_date || today)}" onchange="lrPreview()"></div></div>
     <div class="leave-preview" id="lr-preview"></div>
@@ -230,7 +239,7 @@ async function openLeaveRequest(id) {
 }
 
 async function lrPreview() {
-  const type = document.getElementById('lr-type').value, a = document.getElementById('lr-start').value, b = document.getElementById('lr-end').value, box = document.getElementById('lr-preview');
+  const a = document.getElementById('lr-start').value, b = document.getElementById('lr-end').value, box = document.getElementById('lr-preview');
   if (!a || !b || b < a) { box.innerHTML = '<div class="pv bad"><small>تحقق من التواريخ</small><b>تاريخ النهاية قبل البداية</b></div>'; return; }
   const days = workingDaysBetween(a, b, _le.rules || {}), key = 'annual', year = a.slice(0, 4);
   if (!_lrBalCache[year]) { const r = await supabaseClient.rpc('leave_balances', { p_employee_ids: [_le.emp.id], p_year: Number(year) }); _lrBalCache[year] = r.data || []; }
@@ -242,7 +251,7 @@ async function lrPreview() {
 
 async function saveMyLeave() {
   const btn = document.getElementById('lr-save'), err = document.getElementById('lr-error');
-  const type = document.getElementById('lr-type').value, a = document.getElementById('lr-start').value, b = document.getElementById('lr-end').value, reason = document.getElementById('lr-reason').value.trim(), file = document.getElementById('lr-file').files[0];
+  const a = document.getElementById('lr-start').value, b = document.getElementById('lr-end').value, reason = document.getElementById('lr-reason').value.trim(), file = document.getElementById('lr-file').files[0];
   const fail = (m) => { err.textContent = m; err.classList.remove('hidden'); btn.disabled = false; };
   err.classList.add('hidden');
   if (!a || !b || b < a) return fail('تحقق من تاريخ البداية والنهاية');
@@ -255,7 +264,7 @@ async function saveMyLeave() {
     if (u.error) return fail('تعذر رفع المرفق: ' + u.error.message);
     oldPath = path; path = up;
   }
-  const payload = { leave_type: type, start_date: a, end_date: b, reason: reason || null, attachment_path: path };
+  const payload = { leave_type: _lrEditing?.leave_type || 'إجازة سنوية', start_date: a, end_date: b, reason: reason || null, attachment_path: path };
   const res = _lrEditing
     ? await supabaseClient.from('leaves').update(payload).eq('id', _lrEditing.id).eq('status', 'pending').select('id')
     : await supabaseClient.from('leaves').insert({ ...payload, company_id: _le.emp.company_id, employee_id: _le.emp.id, employee_profile_id: session.id, status: 'pending' }).select('id');

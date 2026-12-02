@@ -289,26 +289,93 @@ async function loadMissionsLive() {
 // ==========================================================
 function payrollView(){
   const isManager=session.role==='manager';
-  return (isManager?'':'<div id="salaryHero"></div>')+pageHead(isManager?'الرواتب وكشوف الحساب':'راتبي','كشف شهري مرتبط بالحضور واللائحة الداخلية',isManager?`<button class="primary-btn" onclick="openPayrollModal()"><i class="fa-solid fa-plus"></i> إضافة راتب</button><button class="ghost-btn" onclick="exportPayrollCSV()"><i class="fa-solid fa-download"></i> تصدير</button>`:'')+`<div class="card"><div class="toolbar"><label class="muted">الشهر</label><input id="payrollMonth" type="month" class="form-control ltr" value="${new Date().toISOString().slice(0,7)}" onchange="loadPayrollLive()"><span class="muted">اضغط على الموظف لعرض التفاصيل اليومية والحساب الكامل</span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>الموظف</th><th>الشهر</th><th>الأساسي</th><th>أيام الحضور</th><th>التأخير</th><th>الغياب</th><th>خصم اللائحة</th><th>إجمالي الخصم</th><th>الصافي</th><th>التفاصيل</th></tr></thead><tbody id="payrollTable"><tr><td colspan="10" class="empty">جاري تحميل كشف الرواتب...</td></tr></tbody></table></div></div>`
+  return (isManager?'':'<div id="salaryHero"></div>')+pageHead(isManager?'الرواتب وكشوف الحساب':'راتبي','كشف شهري مرتبط بالحضور واللائحة الداخلية',isManager?`<button class="primary-btn" onclick="openPayrollModal()"><i class="fa-solid fa-plus"></i> إضافة راتب</button><button class="ghost-btn" onclick="exportPayrollCSV()"><i class="fa-solid fa-download"></i> تصدير</button>`:'')+`<div class="card"><div class="toolbar"><label class="muted">الشهر</label><input id="payrollMonth" type="month" class="form-control ltr" value="${cairoYMD().slice(0,7)}" onchange="loadPayrollLive()"><span class="muted">اضغط على الموظف لعرض التفاصيل اليومية والحساب الكامل</span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>الموظف</th><th>الشهر</th><th>الأساسي</th><th>أيام الحضور</th><th>التأخير</th><th>الغياب</th><th>خصم اللائحة</th><th>إجمالي الخصم</th><th>الصافي</th><th>التفاصيل</th></tr></thead><tbody id="payrollTable"><tr><td colspan="10" class="empty">جاري تحميل كشف الرواتب...</td></tr></tbody></table></div></div>`
 }
-function payrollMonthRange(month){const [y,m]=String(month).split('-').map(Number),start=new Date(y,m-1,1),end=new Date(y,m,1);return {year:y,month:m,start,end};}
-function isPolicyWorkDay(d,workDays=[0,1,2,3,4]){return workDays.includes(new Date(d).getDay());}
-function payrollWorkdays(year,month,workDays=[0,1,2,3,4]){let n=0;for(let d=new Date(year,month-1,1);d.getMonth()===month-1;d.setDate(d.getDate()+1)){if(isPolicyWorkDay(d,workDays))n++;}return n;}
-function payrollWorkdaysBetween(start,end,workDays=[0,1,2,3,4]){let n=0;for(let d=new Date(start);d<end;d.setDate(d.getDate()+1)){if(isPolicyWorkDay(d,workDays))n++;}return n;}
-function payrollDateKey(x){return x?localDateKey(x):'';}
-function approvedLeaveDaysInMonth(rows,range,employeeId,profileId,workDays=[0,1,2,3,4]){const days=new Set();(rows||[]).filter(l=>(String(l.employee_id)===String(employeeId)||(profileId&&String(l.employee_profile_id)===String(profileId)))&&l.status==='approved').forEach(l=>{let d=new Date(Math.max(new Date(l.start_date+'T12:00:00'),range.start)),e=new Date(Math.min(new Date(l.end_date+'T12:00:00'),new Date(range.end.getTime()-86400000)));for(;d<=e;d.setDate(d.getDate()+1)){if(isPolicyWorkDay(d,workDays))days.add(payrollDateKey(d));}});return days;}
-function allocateApprovedLeave(rows,range,employeeId,profileId,quota,workDays){const paid=new Set(),over=new Set(),remaining={};const list=(rows||[]).filter(l=>(String(l.employee_id)===String(employeeId)||(profileId&&String(l.employee_profile_id)===String(profileId)))&&l.status==='approved').sort((a,b)=>a.start_date.localeCompare(b.start_date));for(const l of list){for(let d=new Date(l.start_date+'T12:00:00');d<=new Date(l.end_date+'T12:00:00');d.setDate(d.getDate()+1)){if(!isPolicyWorkDay(d,workDays))continue;const y=d.getFullYear(),k=payrollDateKey(d);if(remaining[y]===undefined)remaining[y]=Math.max(0,Number(quota)||0);if(remaining[y]>0){remaining[y]--;if(d>=range.start&&d<range.end)paid.add(k);}else if(d>=range.start&&d<range.end)over.add(k);}}return {paid,over,remaining};}
-async function openSmartPayrollDetails(employeeId,month){
-  const item=(window.__smartPayroll||[]).find(x=>String(x.employee_id)===String(employeeId));if(!item){toast('تعذر العثور على كشف الموظف','error');return;}
-  const rows=item.attendanceRows||[], present=[...item.presentDates].sort(), late=[...item.lateDates].sort();
-  openModal(`<div class="modal-head"><h3>تفاصيل راتب ${esc(item.name)}</h3><button class="close" onclick="closeModal()">×</button></div><div class="modal-body"><div class="grid-2"><div class="card" style="margin:0;box-shadow:none;background:var(--bg)"><b>الشهر</b><p class="ltr">${month}</p><b>الراتب الأساسي</b><p>${item.basic.toLocaleString('ar-EG-u-nu-latn')} ج.م</p><b>أيام العمل المفترضة</b><p>${item.workdays} يوم</p></div><div class="card" style="margin:0;box-shadow:none;background:var(--bg)"><b>الحضور</b><p>${present.length} يوم</p><b>التأخير</b><p>${late.length} يوم × ${item.lateRate.toLocaleString('ar-EG-u-nu-latn')} = ${item.lateDeduction.toLocaleString('ar-EG-u-nu-latn')} ج.م</p><b>الغياب</b><p>${item.absentDays} يوم × ${item.absenceRate.toLocaleString('ar-EG-u-nu-latn')} = ${item.absenceDeduction.toLocaleString('ar-EG-u-nu-latn')} ج.م</p></div></div><hr><p>إجازات معتمدة: <b>${item.leaveDays} يوم</b></p><p>البدلات: <b>${item.allowances.toLocaleString('ar-EG-u-nu-latn')} ج.م</b> — الإضافي: <b>${item.overtime.toLocaleString('ar-EG-u-nu-latn')} ج.م</b></p><p>إجمالي الخصم: <b>${item.totalDeduction.toLocaleString('ar-EG-u-nu-latn')} ج.م</b></p><h3 style="color:var(--success)">الصافي المستحق: ${item.net.toLocaleString('ar-EG-u-nu-latn')} ج.م</h3><h4>أيام التأخير</h4><p class="muted">${late.length?late.join('، '):'لا يوجد تأخير'}</p><h4>أيام الغياب</h4>${item.absentDates.length?item.absentDates.map(k=>{if((item.overQuotaLeaveDates||[]).includes(k))return `<div class="quick"><b class="ltr">${k}</b><span class="badge warning">طلب إجازة معتمد بعد نفاد الرصيد — خصم يوم عادي تلقائيًا</span></div>`;if((item.coveredAbsentDates||[]).includes(k))return `<div class="quick"><b class="ltr">${k}</b><span class="badge success">يُخصم يوم من رصيد الإجازات تلقائيًا — بلا خصم راتب</span></div>`;const d=window.__absenceDecisions?.[`${item.employee_id}|${k}`]||{};return `<div class="quick" style="gap:8px;flex-wrap:wrap"><b class="ltr">${k}</b>${session.role==='manager'?`<label>أيام الخصم التي يحددها المدير</label><input id="abs-days-${k}" type="number" min="0" step="0.5" class="form-control ltr" style="max-width:100px" value="${d.deduction_days||0}"><button class="primary-btn sm" onclick="saveAbsenceDecision('${item.employee_id}','${k}')">حفظ الخصم</button>`:`<span class="muted">خصم غياب حسب قرار الإدارة</span>`}</div>`}).join(''):'<p class="muted">لا يوجد غياب مسجل</p>'}</div><div class="modal-foot">${session.role==='manager'?`<button class="primary-btn" onclick="closeModal();openEmployeeModal('${item.employee_id}')">تعديل الراتب الأساسي</button>`:''}<button class="ghost-btn" onclick="closeModal()">إغلاق</button></div>`)
+function payrollCairoDayStart(ymd) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  let instant = Date.UTC(y, m - 1, d);
+  const formatter = new Intl.DateTimeFormat('en-CA-u-ca-gregory', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  for (let i = 0; i < 3; i++) {
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(instant)).map(x => [x.type, x.value]));
+    const seen = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute));
+    const wanted = Date.UTC(y, m - 1, d);
+    const delta = wanted - seen;
+    if (!delta) break;
+    instant += delta;
+  }
+  return new Date(instant);
 }
-async function saveAbsenceDecision(employeeId,date){if(session.role!=='manager')return;const days=Math.max(0,Number(document.getElementById(`abs-days-${date}`).value)||0);const r=await supabaseClient.from('absence_deductions').upsert({company_id:session.company_id,employee_id:employeeId,absence_date:date,notice_approved:false,deduction_days:days,created_by:session.id,updated_at:new Date().toISOString()},{onConflict:'employee_id,absence_date'});if(r.error){toast('تعذر حفظ قرار الغياب: '+r.error.message,'error');return;}toast('تم حفظ عدد أيام الخصم للغياب غير المبلّغ عنه');await loadPayrollLive();openSmartPayrollDetails(employeeId,document.getElementById('payrollMonth')?.value||new Date().toISOString().slice(0,7));}
+function payrollMonthRange(month) {
+  const [y, m] = String(month).split('-').map(Number), startKey = `${y}-${String(m).padStart(2, '0')}-01`;
+  const endKey = addDays(startKey, new Date(Date.UTC(y, m, 0)).getUTCDate());
+  return { year: y, month: m, startKey, endKey, start: payrollCairoDayStart(startKey), end: payrollCairoDayStart(endKey) };
+}
+function payrollDateKey(x) { return x ? cairoYMD(new Date(x)) : ''; }
+function isPolicyWorkDay(d, workDays = [0,1,2,3,4]) { return workDays.includes(new Date(payrollDateKey(d) + 'T12:00:00Z').getUTCDay()); }
+function payrollWorkdays(year, month, workDays = [0,1,2,3,4]) {
+  let n = 0, d = `${year}-${String(month).padStart(2, '0')}-01`, end = addDays(d, new Date(Date.UTC(year, month, 0)).getUTCDate());
+  for (; d < end; d = addDays(d, 1)) if (workDays.includes(new Date(d + 'T12:00:00Z').getUTCDay())) n++;
+  return n;
+}
+function payrollWorkdaysBetween(start, end, workDays = [0,1,2,3,4]) {
+  let n = 0, d = payrollDateKey(start), until = payrollDateKey(end);
+  for (; d < until; d = addDays(d, 1)) if (workDays.includes(new Date(d + 'T12:00:00Z').getUTCDay())) n++;
+  return n;
+}
+function cairoMinutesNow() {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).split(':');
+  return Number(p[0]) * 60 + Number(p[1]);
+}
+function approvedLeaveDaysInMonth(rows, range, employeeId, profileId, workDays = [0,1,2,3,4]) {
+  const days = new Set();
+  (rows || []).filter(l => (String(l.employee_id) === String(employeeId) || (profileId && String(l.employee_profile_id) === String(profileId))) && l.status === 'approved').forEach(l => {
+    let d = l.start_date < range.startKey ? range.startKey : l.start_date, end = l.end_date >= range.endKey ? addDays(range.endKey, -1) : l.end_date;
+    for (; d <= end; d = addDays(d, 1)) if (workDays.includes(new Date(d + 'T12:00:00Z').getUTCDay())) days.add(d);
+  });
+  return days;
+}
+function allocateApprovedLeave(rows, range, employeeId, profileId, quota, workDays) {
+  const paid = new Set(), over = new Set(), remaining = {};
+  const list = (rows || []).filter(l => (String(l.employee_id) === String(employeeId) || (profileId && String(l.employee_profile_id) === String(profileId))) && l.status === 'approved').sort((a, b) => a.start_date.localeCompare(b.start_date));
+  for (const l of list) for (let d = l.start_date; d <= l.end_date; d = addDays(d, 1)) {
+    if (!workDays.includes(new Date(d + 'T12:00:00Z').getUTCDay())) continue;
+    const y = Number(d.slice(0, 4));
+    if (remaining[y] === undefined) remaining[y] = Math.max(0, Number(quota) || 0);
+    if (remaining[y] > 0) { remaining[y]--; if (d >= range.startKey && d < range.endKey) paid.add(d); }
+    else if (d >= range.startKey && d < range.endKey) over.add(d);
+  }
+  return { paid, over, remaining };
+}
+function payrollMoney(n) { return Number(n || 0).toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 }); }
+async function openSmartPayrollDetails(employeeId, month) {
+  const item = (window.__smartPayroll || []).find(x => String(x.employee_id) === String(employeeId));
+  if (!item) { toast('تعذر العثور على كشف الموظف', 'error'); return; }
+  const fmt = payrollMoney, rows = item.attendanceRows || [], late = [...item.lateDates].sort();
+  const lateLines = late.map(k => {
+    const row = rows.find(a => payrollDateKey(a.check_in) === k); if (!row) return '';
+    const t = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(row.check_in));
+    const mins = Number(t.slice(0, 2)) * 60 + Number(t.slice(3)), half = mins >= 600, amount = half ? item.basic / 60 : item.hourly;
+    return `<div class="quick"><b class="ltr">${k} — ${t}</b><span>${half ? 'تسجيل من 10:00 أو بعده: خصم نصف يوم' : 'بعد 09:30 وقبل 10:00: خصم أجر ساعة'}</span><b>${fmt(amount)} ج.م</b></div>`;
+  }).join('');
+  const absentLines = item.absentDates.map(k => {
+    if ((item.overQuotaLeaveDates || []).includes(k)) return `<div class="quick"><b class="ltr">${k}</b><span>طلب إجازة معتمد بعد نفاد الرصيد: خصم يوم عادي (الراتب ÷ 30)</span><b>${fmt(item.absenceRate)} ج.م</b></div>`;
+    if ((item.coveredAbsentDates || []).includes(k)) return `<div class="quick"><b class="ltr">${k}</b><span>استهلك اليوم من رصيد الإجازة تلقائيًا</span><b>لا يوجد خصم راتب</b></div>`;
+    const d = window.__absenceDecisions?.[`${item.employee_id}|${k}`] || {}, days = Math.max(0, Number(d.deduction_days) || 0), amount = days * item.absenceRate;
+    return `<div class="quick" style="gap:8px;flex-wrap:wrap"><b class="ltr">${k}</b>${session.role === 'manager' ? `<label>أيام الخصم التي يحددها المدير</label><input id="abs-days-${k}" type="number" min="0" step="0.5" class="form-control ltr" style="max-width:100px" value="${d.deduction_days || 0}"><button class="primary-btn sm" onclick="saveAbsenceDecision('${item.employee_id}','${k}')">حفظ الخصم</button>` : ''}<span>${days ? `${fmt(days)} يوم × الراتب ÷ 30` : 'غياب بلا طلب مقبول أو رصيد كافٍ؛ لم يسجل المدير أيام خصم بعد'}</span><b>${fmt(amount)} ج.م</b></div>`;
+  }).join('');
+  const rec = item.record || {}, otherDeduction = Number(rec.deductions || 0);
+  const overtimeExplanation = rec.overtime_hours !== null && rec.overtime_hours !== undefined
+    ? `${fmt(rec.overtime_hours)} ساعة × ${fmt(item.hourly)} × 1.5 = ${fmt(item.overtime)} ج.م`
+    : 'قيمة مسجلة في كشف الراتب القديم دون عدد ساعات؛ لم يُفترض عدد ساعات.';
+  const absentTitle = item.absentDates.length ? absentLines : '<p class="muted">لا يوجد غياب حتى تاريخ الاستحقاق المحسوب.</p>';
+  openModal(`<div class="modal-head"><h3>تفاصيل راتب ${esc(item.name)}</h3><button class="close" onclick="closeModal()">×</button></div><div class="modal-body"><div class="info-grid"><div class="info-tile"><small>الشهر</small><b class="ltr">${esc(month)}</b></div><div class="info-tile"><small>الراتب الأساسي</small><b>${fmt(item.basic)} ج.م</b></div><div class="info-tile"><small>أجر الساعة</small><b>${fmt(item.basic)} ÷ 30 ÷ 8 = ${fmt(item.hourly)} ج.م</b></div><div class="info-tile"><small>أجر ساعة الإضافي</small><b>${fmt(item.hourly)} × 1.5 = ${fmt(item.overtimeRate)} ج.م</b></div><div class="info-tile"><small>أيام العمل المحتسبة حتى الآن</small><b>${item.workdays} يوم</b></div><div class="info-tile"><small>أيام الحضور</small><b>${item.presentDates.size} يوم</b></div></div><h4>الإضافات</h4><div class="quick"><span>البدلات — القيمة المسجلة في كشف الراتب</span><b>${fmt(item.allowances)} ج.م</b></div><div class="quick"><span>الإضافي — ${overtimeExplanation}</span><b>${fmt(item.overtime)} ج.م</b></div><h4>خصم التأخير (${late.length} يوم)</h4>${late.length ? lateLines : '<p class="muted">لا يوجد خصم تأخير.</p>'}<p>إجمالي خصم التأخير: <b>${fmt(item.lateDeduction)} ج.م</b></p><h4>الغياب (${item.absentDays} يوم)</h4>${absentTitle}<p>إجمالي خصم الغياب: <b>${fmt(item.absenceDeduction)} ج.م</b></p><h4>خصم إداري/آخر</h4><div class="quick"><span>${otherDeduction ? esc(rec.deductions_reason || 'سبب غير مسجل في السجل التاريخي؛ لم يُفترض سبب.') : 'لا يوجد خصم إداري/آخر مسجل.'}</span><b>${fmt(otherDeduction)} ج.م</b></div><hr><p>الإجمالي = الراتب الأساسي + البدلات + الإضافي − (خصم التأخير + خصم الغياب + الخصم الإداري/الآخر)</p><h3 style="color:var(--success)">الصافي المستحق: ${fmt(item.net)} ج.م</h3></div><div class="modal-foot">${session.role === 'manager' ? `<button class="primary-btn" onclick="closeModal();openEmployeeModal('${item.employee_id}')">تعديل الراتب الأساسي</button>` : ''}<button class="ghost-btn" onclick="closeModal()">إغلاق</button></div>`);
+}
+async function saveAbsenceDecision(employeeId,date){if(session.role!=='manager')return;const days=Math.max(0,Number(document.getElementById(`abs-days-${date}`).value)||0);const r=await supabaseClient.from('absence_deductions').upsert({company_id:session.company_id,employee_id:employeeId,absence_date:date,notice_approved:false,deduction_days:days,created_by:session.id,updated_at:new Date().toISOString()},{onConflict:'employee_id,absence_date'});if(r.error){toast('تعذر حفظ قرار الغياب: '+r.error.message,'error');return;}toast('تم حفظ عدد أيام الخصم للغياب غير المبلّغ عنه');await loadPayrollLive();openSmartPayrollDetails(employeeId,document.getElementById('payrollMonth')?.value||cairoYMD().slice(0,7));}
 
 async function notifyNoBalanceAbsences(rows){if(session?.role!=='manager')return;const mr=await supabaseClient.from('profiles').select('id').eq('company_id',session.company_id).eq('role','manager').limit(100);if(mr.error||!mr.data?.length)return;for(const e of rows){for(const date of e.absentDates){if(e.overQuotaLeaveDates.includes(date)||e.coveredAbsentDates.includes(date))continue;const msg=`${e.name} غاب يوم ${date} دون طلب إجازة، وقد نفد رصيد إجازاته. حدّد أيام الخصم من كشف الراتب.`;for(const manager of mr.data){const seen=await supabaseClient.from('notifications').select('id').eq('user_id',manager.id).eq('message',msg).limit(1);if(!seen.data?.length)await supabaseClient.from('notifications').insert({user_id:manager.id,title:'غياب دون طلب مع نفاد رصيد الإجازات',message:msg,target_page:'payroll'});}}}}
 async function loadPayrollLive(){
   await loadCompanyManagerContext();
-  const month=document.getElementById('payrollMonth')?.value||new Date().toISOString().slice(0,7),range=payrollMonthRange(month),rules=await getCompanyRules();
+  const month=document.getElementById('payrollMonth')?.value||cairoYMD().slice(0,7),range=payrollMonthRange(month),rules=await getCompanyRules();
   const lateRate=0,absenceRate=0;
   if(!data.employees?.length) await loadEmployeesLive();
   let employees=data.employees||[];
@@ -317,12 +384,12 @@ async function loadPayrollLive(){
   const [attQ,leaveQ,payQ,absQ]=await Promise.all([
     supabaseClient.from('attendance').select('employee_id,employee_profile_id,check_in,check_out,status,source,late_minutes_override').eq('company_id',session.company_id).gte('check_in',range.start.toISOString()).lt('check_in',range.end.toISOString()),
     supabaseClient.from('leaves').select('employee_id,employee_profile_id,start_date,end_date,days,status').eq('company_id',session.company_id).in('status',['approved']),
-    supabaseClient.from('payroll_records').select('*').eq('company_id',session.company_id).gte('month',range.start.toISOString().slice(0,10)).lt('month',range.end.toISOString().slice(0,10)),
-    supabaseClient.from('absence_deductions').select('employee_id,absence_date,notice_approved,deduction_days,manager_note,leave_balance_days_used').eq('company_id',session.company_id).gte('absence_date',`${range.year}-01-01`).lt('absence_date',range.end.toISOString().slice(0,10))
+    supabaseClient.from('payroll_records').select('*').eq('company_id',session.company_id).gte('month',range.startKey).lt('month',range.endKey),
+    supabaseClient.from('absence_deductions').select('employee_id,absence_date,notice_approved,deduction_days,manager_note,leave_balance_days_used').eq('company_id',session.company_id).gte('absence_date',`${range.year}-01-01`).lt('absence_date',range.endKey)
   ]);
   window.__absenceDecisions=Object.fromEntries((absQ.data||[]).map(x=>[`${x.employee_id}|${x.absence_date}`,x]));
   if(attQ.error||leaveQ.error){toast('تعذر تحميل بيانات الحساب الذكي: '+(attQ.error?.message||leaveQ.error?.message),'error');return;}
-  const workDays=Array.isArray(rules.workDays)?rules.workDays:[0,1,2,3,4],now=new Date(),tomorrow=new Date(now);tomorrow.setHours(0,0,0,0);tomorrow.setDate(tomorrow.getDate()+1);var calcEnd=range.end<tomorrow?range.end:tomorrow;const workdays=payrollWorkdays(range.year,range.month,workDays),smart=employees.map(e=>{const id=e.dbId||e.id,employeeStart=e.join&&e.join!=='—'?new Date(e.join+'T00:00:00'):range.start,ar=(attQ.data||[]).filter(a=>String(a.employee_id)===String(id)||(e.profile_id&&String(a.employee_profile_id)===String(e.profile_id))),presentDates=new Set(ar.map(a=>payrollDateKey(a.check_in))),lateDates=new Set(ar.filter(a=>a.source==='mission'?Number(a.late_minutes_override||0)>0:(a.status==='late'||attendanceStatusFor(a.check_in,rules)==='late')).map(a=>payrollDateKey(a.check_in))),leaveAllocation=allocateApprovedLeave(leaveQ.data,range,id,e.profile_id,e.leaveBalanceDays??21,workDays),leaveDates=leaveAllocation.paid,effectivePresent=new Set([...presentDates].filter(x=>x)),absentDates=[];for(let d=new Date(Math.max(range.start,employeeStart));d<calcEnd;d.setDate(d.getDate()+1)){const k=payrollDateKey(d);if(isPolicyWorkDay(d,workDays)&&!effectivePresent.has(k)&&(!leaveDates.has(k)||leaveAllocation.over.has(k)))absentDates.push(k);}let quotaLeft=Math.max(0,Number(leaveAllocation.remaining[range.year]??e.leaveBalanceDays??21)-(absQ.data||[]).filter(x=>String(x.employee_id)===String(id)&&Number(String(x.absence_date).slice(0,4))===range.year).reduce((n,x)=>n+Number(x.leave_balance_days_used||0),0));const coveredAbsentDates=[];for(const k of [...absentDates].sort()){if(leaveAllocation.over.has(k))continue;const saved=window.__absenceDecisions?.[`${id}|${k}`];if(Number(saved?.leave_balance_days_used)>0){coveredAbsentDates.push(k);continue;}if(quotaLeft>0){coveredAbsentDates.push(k);quotaLeft--;}}const rec=(payQ.data||[]).find(r=>String(r.employee_id)===String(id)),basic=Number(e.salary||rec?.basic_salary||0),allowances=Number(rec?.allowances||0),overtime=Number(rec?.overtime||0),hourly=basic/30/8,halfDay=basic/2/30,lateDeduction=[...lateDates].reduce((sum,k)=>{const row=ar.find(a=>payrollDateKey(a.check_in)===k);const t=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(row.check_in));const m=Number(t.slice(0,2))*60+Number(t.slice(3));return sum+(m>=600?halfDay:hourly)},0),absenceDeduction=absentDates.reduce((sum,k)=>sum+((leaveAllocation.over.has(k)?1:(coveredAbsentDates.includes(k)?0:(window.__absenceDecisions?.[`${id}|${k}`]?.deduction_days||0)))*(basic/30)),0),totalDeduction=lateDeduction+absenceDeduction+Number(rec?.deductions||0),net=basic+allowances+overtime-totalDeduction;return {employee_id:id,name:e.name||e.full_name||'—',month,basic,allowances,overtime,workdays:payrollWorkdaysBetween(Math.max(range.start,employeeStart),calcEnd,workDays),presentDates:effectivePresent,lateDates,absentDates,absentDays:absentDates.length,leaveDays:leaveDates.size,overQuotaLeaveDates:[...leaveAllocation.over],coveredAbsentDates,remainingLeave:quotaLeft,lateRate:hourly,absenceRate:basic/30,lateDeduction,absenceDeduction,hourly,overtimeRate:hourly*1.5,totalDeduction,net,attendanceRows:ar,record:rec};});
+  const workDays=Array.isArray(rules.workDays)?rules.workDays:[0,1,2,3,4],todayKey=cairoYMD(),startTime=String(rules.workEndTime||rules.work_end_time||'17:00').slice(0,5).split(':').map(Number),workEndMinutes=startTime[0]*60+startTime[1],completedThrough=cairoMinutesNow()>=workEndMinutes?todayKey:addDays(todayKey,-1),calcEnd=range.end<payrollCairoDayStart(addDays(completedThrough,1))?range.end:payrollCairoDayStart(addDays(completedThrough,1));const workdays=payrollWorkdays(range.year,range.month,workDays),smart=employees.map(e=>{const id=e.dbId||e.id,employeeStart=e.join&&e.join!=='—'?payrollCairoDayStart(e.join):range.start,ar=(attQ.data||[]).filter(a=>String(a.employee_id)===String(id)||(e.profile_id&&String(a.employee_profile_id)===String(e.profile_id))),presentDates=new Set(ar.map(a=>payrollDateKey(a.check_in))),lateDates=new Set(ar.filter(a=>a.source==='mission'?Number(a.late_minutes_override||0)>0:(a.status==='late'||attendanceStatusFor(a.check_in,rules)==='late')).map(a=>payrollDateKey(a.check_in))),leaveAllocation=allocateApprovedLeave(leaveQ.data,range,id,e.profile_id,e.leaveBalanceDays??21,workDays),leaveDates=leaveAllocation.paid,effectivePresent=new Set([...presentDates].filter(x=>x)),absentDates=[];for(let d=new Date(Math.max(range.start,employeeStart));d<calcEnd;d.setDate(d.getDate()+1)){const k=payrollDateKey(d);if(isPolicyWorkDay(d,workDays)&&!effectivePresent.has(k)&&(!leaveDates.has(k)||leaveAllocation.over.has(k)))absentDates.push(k);}let quotaLeft=Math.max(0,Number(leaveAllocation.remaining[range.year]??e.leaveBalanceDays??21)-(absQ.data||[]).filter(x=>String(x.employee_id)===String(id)&&Number(String(x.absence_date).slice(0,4))===range.year).reduce((n,x)=>n+Number(x.leave_balance_days_used||0),0));const coveredAbsentDates=[];for(const k of [...absentDates].sort()){if(leaveAllocation.over.has(k))continue;const saved=window.__absenceDecisions?.[`${id}|${k}`];if(Number(saved?.leave_balance_days_used)>0){coveredAbsentDates.push(k);continue;}if(quotaLeft>0){coveredAbsentDates.push(k);quotaLeft--;}}const rec=(payQ.data||[]).find(r=>String(r.employee_id)===String(id)),basic=Number(e.salary||rec?.basic_salary||0),allowances=Number(rec?.allowances||0),overtime=rec?.overtime_hours!==null&&rec?.overtime_hours!==undefined?Number(rec.overtime_hours)*basic/30/8*1.5:Number(rec?.overtime||0),hourly=basic/30/8,halfDay=basic/2/30,lateDeduction=[...lateDates].reduce((sum,k)=>{const row=ar.find(a=>payrollDateKey(a.check_in)===k);const t=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(row.check_in));const m=Number(t.slice(0,2))*60+Number(t.slice(3));return sum+(m>=600?halfDay:hourly)},0),absenceDeduction=absentDates.reduce((sum,k)=>sum+((leaveAllocation.over.has(k)?1:(coveredAbsentDates.includes(k)?0:(window.__absenceDecisions?.[`${id}|${k}`]?.deduction_days||0)))*(basic/30)),0),totalDeduction=lateDeduction+absenceDeduction+Number(rec?.deductions||0),net=basic+allowances+overtime-totalDeduction;return {employee_id:id,name:e.name||e.full_name||'—',month,basic,allowances,overtime,workdays:payrollWorkdaysBetween(Math.max(range.start,employeeStart),calcEnd,workDays),presentDates:effectivePresent,lateDates,absentDates,absentDays:absentDates.length,leaveDays:leaveDates.size,overQuotaLeaveDates:[...leaveAllocation.over],coveredAbsentDates,remainingLeave:quotaLeft,lateRate:hourly,absenceRate:basic/30,lateDeduction,absenceDeduction,hourly,overtimeRate:hourly*1.5,totalDeduction,net,attendanceRows:ar,record:rec,deductionsReason:rec?.deductions_reason||null};});
   data.payroll=smart;window.__smartPayroll=smart;if(session.role==='manager'){const usedRows=smart.flatMap(e=>e.coveredAbsentDates.filter(k=>!Number(window.__absenceDecisions?.[`${e.employee_id}|${k}`]?.leave_balance_days_used)).map(k=>({company_id:session.company_id,employee_id:e.employee_id,absence_date:k,notice_approved:false,deduction_days:0,leave_balance_days_used:1,created_by:session.id,updated_at:new Date().toISOString()})));if(usedRows.length){const saved=await supabaseClient.from('absence_deductions').upsert(usedRows,{onConflict:'employee_id,absence_date'});if(saved.error)toast('تعذر حفظ استهلاك رصيد الإجازات: '+saved.error.message,'error');else usedRows.forEach(x=>window.__absenceDecisions[`${x.employee_id}|${x.absence_date}`]={...x});}await notifyNoBalanceAbsences(smart);}window.__payrollRows=Object.fromEntries((payQ.data||[]).map(r=>[String(r.id),r]));
   document.getElementById('payrollTable').innerHTML=smart.map(x=>`<tr><td><button class="link" onclick="openSmartPayrollDetails('${x.employee_id}','${month}')"><b>${esc(x.name)}</b></button></td><td class="ltr">${month}</td><td>${x.basic.toLocaleString('ar-EG-u-nu-latn')} ج.م</td><td>${x.presentDates.size}</td><td><span class="badge ${x.lateDates.size?'warning':'success'}">${x.lateDates.size}</span></td><td><span class="badge ${x.absentDays?'danger':'success'}">${x.absentDays}</span></td><td>${(x.lateDeduction+x.absenceDeduction).toLocaleString('ar-EG-u-nu-latn')} ج.م</td><td>${x.totalDeduction.toLocaleString('ar-EG-u-nu-latn')} ج.م</td><td><b>${x.net.toLocaleString('ar-EG-u-nu-latn')} ج.م</b></td><td><button class="action-btn" title="كشف تفصيلي" onclick="openSmartPayrollDetails('${x.employee_id}','${month}')"><i class="fa-solid fa-eye"></i></button>${x.record?`<button class="action-btn" title="تعديل البدلات والإضافي" onclick="openPayrollModal('${x.record.id}')"><i class="fa-solid fa-pen"></i></button>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">لا يوجد موظفون</td></tr>';
 }
@@ -340,56 +407,54 @@ function exportPayrollCSV(){
 }
 
 function openPayrollModal(recordId = null) {
-  let r = recordId ? window.__payrollRows?.[String(recordId)] : null;
-  if (recordId && !r) { toast('تعذر العثور على سجل الراتب', 'error'); return }
-  let empOptions = data.employees.slice(0, 200).map(e => `<option value="${e.dbId||e.id}" ${r && String(r.employee_id) === String(e.dbId||e.id) ? 'selected' : ''}>${esc(e.name)}${e.salary?` (الأساسي الحالي: ${e.salary.toLocaleString('ar-EG-u-nu-latn')} ج.م)`:''}</option>`).join('');
-  openModal(`<div class="modal-head"><h3>${recordId?'تعديل الراتب':'إضافة راتب لموظف'}</h3><button class="close" onclick="closeModal()">×</button></div><div class="modal-body"><div class="form-grid"><div class="form-group full"><label>الموظف</label><select id="p-emp" class="form-control">${empOptions}</select></div><div class="form-group"><label>الشهر</label><input id="p-month" type="month" class="form-control ltr" value="${r?.month ? String(r.month).slice(0,7) : new Date().toISOString().slice(0,7)}"></div><div class="form-group"><label>الحالة</label><select id="p-status" class="form-control"><option value="draft" ${esc(r && r.status!=='paid'?'selected':'')}>مسودة</option><option value="paid" ${esc(r?.status==='paid'?'selected':'')}>مدفوع</option></select></div><div class="form-group"><label>الراتب الأساسي</label><input id="p-basic" type="number" class="form-control ltr" value="${r?.basic_salary ?? ''}" oninput="updatePayrollNetPreview()"></div><div class="form-group"><label>البدلات</label><input id="p-allow" type="number" class="form-control ltr" value="${r?.allowances ?? 0}" oninput="updatePayrollNetPreview()"></div><div class="form-group"><label>الإضافي</label><input id="p-ot" type="number" class="form-control ltr" value="${r?.overtime ?? 0}" oninput="updatePayrollNetPreview()"></div><div class="form-group"><label>الاستقطاعات</label><input id="p-ded" type="number" class="form-control ltr" value="${r?.deductions ?? 0}" oninput="updatePayrollNetPreview()"></div><div class="form-group"><label>الصافي (تلقائي)</label><input id="p-net" class="form-control ltr" value="${Number((r?.basic_salary||0)+(r?.allowances||0)+(r?.overtime||0)-(r?.deductions||0)).toLocaleString('ar-EG-u-nu-latn')}" disabled></div></div></div><div class="modal-foot"><button class="primary-btn" onclick="savePayroll(${recordId?`'${recordId}'`:'null'})">حفظ الراتب</button><button class="ghost-btn" onclick="closeModal()">إلغاء</button></div>`);
-  if (!data.employees.length) toast('لا يوجد موظفون بعد — أضف موظفًا أولاً', 'error')
+  const r = recordId ? window.__payrollRows?.[String(recordId)] : null;
+  if (recordId && !r) { toast('تعذر العثور على سجل الراتب', 'error'); return; }
+  const empOptions = data.employees.slice(0, 200).map(e => `<option value="${e.dbId || e.id}" ${r && String(r.employee_id) === String(e.dbId || e.id) ? 'selected' : ''}>${esc(e.name)}${e.salary ? ` (الأساسي الحالي: ${e.salary.toLocaleString('ar-EG-u-nu-latn')} ج.م)` : ''}</option>`).join('');
+  const hours = r?.overtime_hours;
+  const rate = Number(r?.basic_salary || 0) / 30 / 8;
+  const overtimeValue = hours !== null && hours !== undefined ? Number(hours) * rate * 1.5 : Number(r?.overtime || 0);
+  openModal(`<div class="modal-head"><h3>${recordId ? 'تعديل الراتب' : 'إضافة راتب لموظف'}</h3><button class="close" onclick="closeModal()">×</button></div><div class="modal-body"><div class="form-grid"><div class="form-group full"><label>الموظف</label><select id="p-emp" class="form-control">${empOptions}</select></div><div class="form-group"><label>الشهر</label><input id="p-month" type="month" class="form-control ltr" value="${r?.month ? String(r.month).slice(0, 7) : cairoYMD().slice(0, 7)}"></div><div class="form-group"><label>الحالة</label><select id="p-status" class="form-control"><option value="draft" ${r && r.status !== 'paid' ? 'selected' : ''}>مسودة</option><option value="paid" ${r?.status === 'paid' ? 'selected' : ''}>مدفوع</option></select></div><div class="form-group"><label>الراتب الأساسي</label><input id="p-basic" type="number" class="form-control ltr" value="${r?.basic_salary ?? ''}" oninput="updatePayrollNetPreview()"></div><div class="form-group"><label>البدلات</label><input id="p-allow" type="number" class="form-control ltr" value="${r?.allowances ?? 0}" oninput="updatePayrollNetPreview()"></div><div class="form-group"><label>ساعات الإضافي</label><input id="p-overtime-hours" type="number" min="0" step="0.25" class="form-control ltr" value="${hours ?? ''}" oninput="updatePayrollNetPreview()"><small class="muted">المبلغ تلقائيًا: الساعات × (الراتب ÷ 30 ÷ 8) × 1.5</small></div><div class="form-group"><label>قيمة الإضافي</label><input id="p-ot" type="number" class="form-control ltr" value="${overtimeValue}" disabled></div><div class="form-group"><label>الخصم الإداري/الآخر</label><input id="p-ded" type="number" min="0" class="form-control ltr" value="${r?.deductions ?? 0}" oninput="updatePayrollNetPreview()"></div><div class="form-group full"><label>سبب الخصم الإداري/الآخر</label><textarea id="p-ded-reason" class="form-control" maxlength="300" placeholder="مطلوب عند تسجيل خصم جديد">${esc(r?.deductions_reason || '')}</textarea><small class="muted">السجلات القديمة بلا سبب تظل بلا افتراض أو إضافة سبب تلقائي.</small></div><div class="form-group"><label>الصافي (تلقائي)</label><input id="p-net" class="form-control ltr" value="${Number((r?.basic_salary || 0) + (r?.allowances || 0) + overtimeValue - (r?.deductions || 0)).toLocaleString('ar-EG-u-nu-latn')}" disabled></div></div></div><div class="modal-foot"><button class="primary-btn" onclick="savePayroll(${recordId ? `'${recordId}'` : 'null'})">حفظ الراتب</button><button class="ghost-btn" onclick="closeModal()">إلغاء</button></div>`);
+  if (!data.employees.length) toast('لا يوجد موظفون بعد — أضف موظفًا أولاً', 'error');
 }
 function updatePayrollNetPreview() {
-  let basic = +document.getElementById('p-basic')?.value || 0;
-  let allow = +document.getElementById('p-allow')?.value || 0;
-  let ot = +document.getElementById('p-ot')?.value || 0;
-  let ded = +document.getElementById('p-ded')?.value || 0;
-  let net = document.getElementById('p-net');
-  if (net) net.value = (basic + allow + ot - ded).toLocaleString('ar-EG-u-nu-latn')
+  const basic = Number(document.getElementById('p-basic')?.value) || 0;
+  const allow = Number(document.getElementById('p-allow')?.value) || 0;
+  const ded = Number(document.getElementById('p-ded')?.value) || 0;
+  const hoursEl = document.getElementById('p-overtime-hours');
+  const overtimeEl = document.getElementById('p-ot');
+  const r = document.getElementById('p-emp')?.value ? Object.values(window.__payrollRows || {}).find(x => String(x.employee_id) === String(document.getElementById('p-emp').value) && String(x.month || '').slice(0, 7) === String(document.getElementById('p-month')?.value || '')) : null;
+  const overtime = hoursEl?.value !== '' ? (Number(hoursEl?.value) || 0) * (basic / 30 / 8) * 1.5 : Number(r?.overtime || 0);
+  if (overtimeEl) overtimeEl.value = overtime.toFixed(2);
+  const net = document.getElementById('p-net');
+  if (net) net.value = (basic + allow + overtime - ded).toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 });
 }
 async function savePayroll(recordId) {
-  let empId = document.getElementById('p-emp')?.value;
-  let emp = data.employees.find(e => String(e.dbId || e.id) === String(empId));
-  if (!emp || companyManagerEmployeeIds.includes(String(emp.dbId || emp.id))) {
-    toast('مدير الشركة ليس ضمن الموظفين ولا يمكن إنشاء راتب له', 'error');
-    return
-  }
-  let basic = +document.getElementById('p-basic').value || 0,
-    allow = +document.getElementById('p-allow').value || 0,
-    ot = +document.getElementById('p-ot').value || 0,
-    ded = +document.getElementById('p-ded').value || 0;
-  let record = {
-    company_id: session.company_id,
-    employee_id: emp.dbId || emp.id,
-    month: (document.getElementById('p-month').value || new Date().toISOString().slice(0, 7)) + '-01',
-    basic_salary: basic,
-    allowances: allow,
-    overtime: ot,
-    deductions: ded,
-    net_salary: basic + allow + ot - ded,
-    status: document.getElementById('p-status').value
+  const empId = document.getElementById('p-emp')?.value;
+  const emp = data.employees.find(e => String(e.dbId || e.id) === String(empId));
+  if (!emp || companyManagerEmployeeIds.includes(String(emp.dbId || emp.id))) { toast('مدير الشركة ليس ضمن الموظفين ولا يمكن إنشاء راتب له', 'error'); return; }
+  const existing = recordId ? window.__payrollRows?.[String(recordId)] : null;
+  const basic = Number(document.getElementById('p-basic').value) || 0, allow = Number(document.getElementById('p-allow').value) || 0;
+  const hoursText = document.getElementById('p-overtime-hours').value;
+  const hours = hoursText === '' ? (existing?.overtime_hours ?? null) : Math.max(0, Number(hoursText) || 0);
+  const overtime = hoursText !== '' ? hours * (basic / 30 / 8) * 1.5 : Number(existing?.overtime || 0);
+  const ded = Math.max(0, Number(document.getElementById('p-ded').value) || 0);
+  const reason = document.getElementById('p-ded-reason').value.trim();
+  const unchangedLegacyDeduction = existing && Number(existing.deductions || 0) > 0 && !existing.deductions_reason && ded <= Number(existing.deductions || 0);
+  if (ded > 0 && !reason && !unchangedLegacyDeduction) { toast('اكتب سبب الخصم الإداري/الآخر قبل الحفظ', 'error'); document.getElementById('p-ded-reason').focus(); return; }
+  const record = {
+    company_id: session.company_id, employee_id: emp.dbId || emp.id,
+    month: (document.getElementById('p-month').value || cairoYMD().slice(0, 7)) + '-01',
+    basic_salary: basic, allowances: allow, overtime, overtime_hours: hours,
+    deductions: ded, deductions_reason: reason || null,
+    net_salary: basic + allow + overtime - ded, status: document.getElementById('p-status').value,
   };
   let error;
-  if (recordId) {
-    ({ error } = await supabaseClient.from('payroll_records').update(record).eq('id', recordId));
-  } else {
-    ({ error } = await supabaseClient.from('payroll_records').insert(record));
-  }
-  if (error) {
-    toast('تعذر حفظ الراتب: ' + error.message, 'error');
-    return
-  }
-  await notifyEmployeeProfile(emp.dbId||emp.id,recordId?'تم تحديث الراتب':'تم إصدار كشف راتب',recordId?'تم تعديل كشف راتبك بواسطة الإدارة.':'تم إصدار كشف راتب جديد لك ويمكنك مراجعته من صفحة راتبي.','payroll',recordId);
-  closeModal();
-  await loadPayrollLive();
-  toast(recordId ? 'تم تحديث الراتب وإشعار الموظف' : 'تم إضافة الراتب وإشعار الموظف — سيظهر في صفحة راتبه')
+  if (recordId) ({ error } = await supabaseClient.from('payroll_records').update(record).eq('id', recordId));
+  else ({ error } = await supabaseClient.from('payroll_records').insert(record));
+  if (error) { toast('تعذر حفظ الراتب: ' + error.message, 'error'); return; }
+  await notifyEmployeeProfile(emp.dbId || emp.id, recordId ? 'تم تحديث الراتب' : 'تم إصدار كشف راتب', recordId ? 'تم تعديل كشف راتبك بواسطة الإدارة.' : 'تم إصدار كشف راتب جديد لك ويمكنك مراجعته من صفحة راتبي.', 'payroll', recordId);
+  closeModal(); await loadPayrollLive();
+  toast(recordId ? 'تم تحديث الراتب وإشعار الموظف' : 'تم إضافة الراتب وإشعار الموظف — سيظهر في صفحة راتبه');
 }
 async function deletePayrollRecord(id) {
   if (!confirm('هل تريد حذف سجل الراتب هذا؟')) return;
@@ -407,7 +472,7 @@ async function deletePayrollRecord(id) {
 // Rules, reports & profile
 // ==========================================================
 function rulesView() {
- return pageHead('اللائحة الداخلية','قواعد ثابتة للعرض فقط — لا يملك المدير أو الموظف تعديلها')+`<div class="card"><div class="card-head"><h3><i class="fa-solid fa-lock"></i> قواعد العمل المعتمدة</h3><span class="badge info">ثابتة</span></div><div class="grid-2"><div><h4>الدوام</h4><p>بداية العمل: <b>09:00 صباحًا</b></p><p>نهاية العمل: <b>05:00 مساءً</b></p><p>السماح بالتأخير: <b>30 دقيقة</b> (حتى 09:30)</p><p>ساعات العمل: <b>8 ساعات يوميًا</b></p><p>أيام العمل: <b>الأحد إلى الخميس</b></p></div><div><h4>الأجر والخصومات</h4><p>أجر الساعة: <b>الراتب ÷ 30 ÷ 8</b></p><p>أجر ساعة الإضافي: <b>أجر الساعة × 1.5</b></p><p>من 09:31 حتى قبل 10:00: <b>خصم أجر ساعة</b></p><p>من 10:00: <b>خصم نصف يوم</b> (ولا يجتمع الخصمان)</p><p>غياب بعد نفاد الرصيد مع إبلاغ وموافقة: <b>خصم يوم عادي</b></p><p>غياب بلا إبلاغ: <b>يحدد المدير أيام الخصم</b></p></div></div><div class="info-tile">رصيد الإجازة يُحدّد لكل موظف من ملفه، وليس ضمن اللائحة.</div></div>`;
+ return pageHead('اللائحة الداخلية','قواعد ثابتة للعرض فقط — لا يملك المدير أو الموظف تعديلها')+`<div class="card"><div class="card-head"><h3><i class="fa-solid fa-lock"></i> قواعد العمل المعتمدة</h3><span class="badge info">ثابتة</span></div><div class="grid-2"><div><h4>الدوام</h4><p>بداية العمل: <b>09:00 صباحًا</b></p><p>نهاية العمل: <b>05:00 مساءً</b></p><p>السماح بالتأخير: <b>30 دقيقة</b> (حتى 09:30)</p><p>ساعات العمل: <b>8 ساعات يوميًا</b></p><p>أيام العمل: <b>الأحد إلى الخميس</b></p></div><div><h4>الأجر والخصومات</h4><p>أجر الساعة: <b>الراتب ÷ 30 ÷ 8</b></p><p>أجر ساعة الإضافي: <b>أجر الساعة × 1.5</b></p><p>بعد 09:30 وقبل 10:00: <b>خصم أجر ساعة</b></p><p>من 10:00: <b>خصم نصف يوم</b> (ولا يجتمع الخصمان)</p><p>الغياب المؤهل يستهلك رصيد الإجازات تلقائيًا.</p><p>غياب بعد نفاد الرصيد مع طلب معتمد: <b>خصم يوم عادي</b></p><p>غياب بلا طلب إجازة: <b>يحدد المدير عدد أيام الخصم</b></p></div></div><div class="info-tile">رصيد الإجازة يُحدّد لكل موظف من ملفه. الراتب وأسعار الساعة معروضة للموظف، ولا يملك تعديل الراتب أو قرار الخصم.</div></div>`;
 }
 async function loadRulesFromCompany() { return getCompanyRules(); }
 function saveRules(){ toast('اللائحة ثابتة ولا يمكن تعديلها','warning'); }
@@ -428,15 +493,36 @@ function settingsView() {
 // Directory module
 // ==========================================================
 function directoryView() {
-  return pageHead('دليل الموظفين', 'ابحث عن زملائك وتواصل معهم بسهولة') + `<div class="card"><div class="toolbar"><input id="dirSearch" class="form-control" placeholder="ابحث بالاسم أو القسم..." oninput="filterDirectory(this.value)"><select class="form-control"><option>كل الأقسام</option>${depts.map(d=>`<option>${d}</option>`).join('')}</select></div><div id="directoryGrid" class="grid-3"><div class="empty"><i class="fa-solid fa-spinner fa-spin"></i><p>جاري تحميل الموظفين...</p></div></div></div><div class="card"><div class="card-head"><h3>الهيكل التنظيمي</h3><span class="badge info" id="orgDeptCount">${depts.length} أقسام</span></div><div id="orgStructure" class="quick-grid">${depts.map(d=>`<div class="quick"><span class="avatar">${d[0]}</span><div><b>${d}</b><small class="muted" style="display:block">—</small></div></div>`).join('')}</div></div>`
+  const departments = [...new Set([...depts, ...(window.__directoryRows || []).map(e => e.dept).filter(d => d && d !== '—')])];
+  return pageHead('دليل الموظفين', 'ابحث عن زملائك وتواصل معهم بسهولة') + `<div class="card"><div class="toolbar"><input id="dirSearch" class="form-control" placeholder="ابحث بالاسم أو القسم..." oninput="filterDirectory()"><select id="dirDeptFilter" class="form-control" onchange="filterDirectory()"><option value="">كل الأقسام</option>${departments.map(d=>`<option>${esc(d)}</option>`).join('')}</select></div><div id="directoryGrid" class="grid-3"><div class="empty"><i class="fa-solid fa-spinner fa-spin"></i><p>جاري تحميل الموظفين...</p></div></div></div><div class="card"><div class="card-head"><h3>الهيكل التنظيمي</h3><span class="badge info" id="orgDeptCount">${departments.length} أقسام</span></div><div id="orgStructure" class="quick-grid">${departments.map(d=>`<div class="quick"><span class="avatar">${esc(d[0])}</span><div><b>${esc(d)}</b><small class="muted" style="display:block">—</small></div></div>`).join('')}</div></div>`
 }
 
 function directoryCards(rows) {
-  return rows.slice(0, 12).map(e => `<div class="card" style="margin:0"><div class="person"><span class="avatar" style="width:45px;height:45px">${esc(e.name[0])}</span><div><b>${esc(e.name)}</b><small class="muted" style="display:block">${esc(e.job)}</small></div></div><hr style="border:0;border-top:1px solid var(--line);margin:15px 0"><small class="muted"><i class="fa-solid fa-building"></i> ${esc(e.dept)}<br><i class="fa-solid fa-envelope"></i> ${esc(e.email)}<br><i class="fa-solid fa-phone"></i> ${esc(e.phone)}</small><button class="ghost-btn" style="width:100%;margin-top:14px" onclick="viewEmployeeProfile('${e.dbId}')"><i class="fa-regular fa-address-card"></i> عرض الملف</button></div>`).join('')
+  return rows.map(e => `<div class="card" style="margin:0"><div class="person"><span class="avatar" style="width:45px;height:45px">${esc((e.name || 'م')[0])}</span><div><b>${esc(e.name || '—')}</b><small class="muted" style="display:block">${esc(e.job || '—')}</small></div></div><hr style="border:0;border-top:1px solid var(--line);margin:15px 0"><small class="muted"><i class="fa-solid fa-building"></i> ${esc(e.dept || '—')}<br><i class="fa-solid fa-envelope"></i> ${esc(e.email || '—')}<br><i class="fa-solid fa-phone"></i> ${esc(e.phone || '—')}</small>${session.role === 'manager' ? `<button class="ghost-btn" style="width:100%;margin-top:14px" onclick="viewEmployeeProfile('${e.dbId}')"><i class="fa-regular fa-address-card"></i> عرض الملف</button>` : ''}</div>`).join('') || emptyBlock('fa-users', 'لا توجد زملاء مطابقون للبحث');
+}
+
+async function loadDirectoryLive() {
+  const { data: rows, error } = await supabaseClient.rpc('employee_directory');
+  if (error) { toast('تعذر تحميل دليل الموظفين: ' + error.message, 'error'); return; }
+  const mapped = (rows || []).map(e => ({ id: e.employee_code || e.id, dbId: e.id, name: e.full_name || '—', dept: e.department || '—', job: e.job_title || '—', phone: e.phone || '—', email: e.email || '—', status: e.status || 'active' }));
+  window.__directoryRows = mapped;
+  const departmentFilter = document.getElementById('dirDeptFilter');
+  if (departmentFilter) { const selected = departmentFilter.value; const departments = [...new Set([...depts, ...mapped.map(e => e.dept).filter(d => d && d !== '—')])]; departmentFilter.innerHTML = `<option value="">كل الأقسام</option>${departments.map(d => `<option>${esc(d)}</option>`).join('')}`; if (departments.includes(selected)) departmentFilter.value = selected; }
+  if (document.getElementById('directoryGrid')) document.getElementById('directoryGrid').innerHTML = directoryCards(mapped);
+  if (document.getElementById('orgStructure')) {
+    const counts = {}; mapped.forEach(e => { counts[e.dept] = (counts[e.dept] || 0) + 1; });
+    const departments = [...new Set([...depts, ...Object.keys(counts)])];
+    document.getElementById('orgStructure').innerHTML = departments.map(d => `<div class="quick"><span class="avatar">${esc(d[0] || '—')}</span><div><b>${esc(d)}</b><small class="muted" style="display:block">${counts[d] || 0} موظفين</small></div></div>`).join('');
+    const count = document.getElementById('orgDeptCount'); if (count) count.textContent = `${departments.length} أقسام`;
+  }
 }
 
 function filterDirectory(q) {
-  document.getElementById('directoryGrid').innerHTML = directoryCards((data.employees || []).filter(e => (e.name + e.dept + e.job).toLowerCase().includes(q.toLowerCase())))
+  const query = String(q ?? document.getElementById('dirSearch')?.value ?? '').trim().toLowerCase();
+  const dept = document.getElementById('dirDeptFilter')?.value || '';
+  const source = session.role === 'manager' ? (data.employees || []) : (window.__directoryRows || []);
+  const rows = source.filter(e => (!query || `${e.name} ${e.email} ${e.phone} ${e.dept} ${e.job}`.toLowerCase().includes(query)) && (!dept || e.dept === dept));
+  const grid = document.getElementById('directoryGrid'); if (grid) grid.innerHTML = directoryCards(rows);
 }
 
 
