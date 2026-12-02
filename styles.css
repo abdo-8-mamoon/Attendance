@@ -542,24 +542,57 @@ html[dir="ltr"] body{font-family:'Cairo','Inter',system-ui,sans-serif}
 @media(prefers-reduced-motion:reduce){.assistant-root *{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 
 
-/* ---------- Assistant floating 3D robot mascot ---------- */
-.assistant-launch{isolation:isolate;overflow:visible;min-height:88px;padding:4px 16px 4px 9px;gap:8px;border:1px solid rgba(255,255,255,.23);border-radius:23px;background:linear-gradient(135deg,#5148e8 0%,#3A33A0 48%,#29235F 100%);box-shadow:0 14px 34px rgba(35,30,100,.32)}
-.assistant-launch::before{content:"";position:absolute;inset:-7px;z-index:-1;border-radius:28px;background:radial-gradient(ellipse at 50% 50%,rgba(190,215,59,.44),rgba(81,72,232,.16) 54%,transparent 76%);filter:blur(10px);opacity:.72;animation:assistantGlow 3.2s ease-in-out infinite}
-.assistant-launch:hover,.assistant-launch.active{transform:translateY(-2px);box-shadow:0 18px 40px rgba(35,30,100,.4)}
-.assistant-bot-orbit{position:relative;width:82px;height:82px;flex:none;display:grid;place-items:center;animation:none}
-.assistant-bot-orbit::before{content:"";position:absolute;inset:2px;border:1px dashed rgba(213,241,91,.62);border-radius:50%;animation:assistantBotOrbit 12s linear infinite}
-.assistant-bot-frame{position:relative;z-index:1;width:82px;height:82px;display:grid;place-items:center;overflow:visible}
-.assistant-bot-image{display:block;width:82px;height:82px;max-width:none;object-fit:contain;filter:drop-shadow(0 7px 6px rgba(15,10,67,.3));transform-origin:center bottom;animation:assistantMascotMotion 3.25s ease-in-out infinite;will-change:transform}
-.assistant-mark-bot{overflow:hidden;border-radius:12px;background:rgba(255,255,255,.13)}
-.assistant-mark .assistant-bot-image{width:40px;height:40px;max-width:100%;animation:none;filter:drop-shadow(0 1px 2px rgba(10,8,55,.24))}
-.assistant-bot-spark{position:absolute;top:3px;inset-inline-start:1px;z-index:2;width:10px;height:10px;background:#e8f77f;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);filter:drop-shadow(0 0 5px rgba(232,247,127,.75));animation:assistantSparkle 2.8s ease-in-out infinite}
-.assistant-launch-copy{display:flex;flex-direction:column;gap:2px;min-width:72px;direction:ltr;text-align:left;line-height:1.08}
-.assistant-launch-copy b{font-size:.94rem;letter-spacing:.2px}
-.assistant-launch-copy small{direction:rtl;text-align:right;color:rgba(255,255,255,.76);font-size:.68rem;font-weight:600;white-space:nowrap}
-.assistant-launch:hover .assistant-bot-image{animation-duration:1.65s}
-@keyframes assistantMascotMotion{0%,100%{transform:translate3d(0,0,0) rotate(-2deg) scale(1)}50%{transform:translate3d(0,-7px,0) rotate(2deg) scale(1.025)}}
-@keyframes assistantBotOrbit{to{transform:rotate(360deg)}}
-@keyframes assistantGlow{0%,100%{opacity:.46;transform:scale(.96)}50%{opacity:.88;transform:scale(1.04)}}
-@keyframes assistantSparkle{0%,100%{opacity:.25;transform:scale(.62) rotate(-25deg)}48%{opacity:1;transform:scale(1.08) rotate(18deg)}}
-@media(max-width:700px){.assistant-launch{min-height:74px;padding:3px 12px 3px 6px;border-radius:20px}.assistant-bot-orbit,.assistant-bot-frame{width:66px;height:66px}.assistant-bot-image{width:66px;height:66px}.assistant-launch-copy{min-width:68px}.assistant-launch-copy b{font-size:.88rem}}
-@media(prefers-reduced-motion:reduce){.assistant-bot-orbit,.assistant-bot-image,.assistant-launch::before,.assistant-bot-orbit::before,.assistant-bot-spark{animation:none!important;transition:none!important;will-change:auto}}
+/* ---------- Assistant mascot-only launcher and professional text chat ---------- */
+.assistant-root{z-index:100}
+.assistant-launch{position:relative;isolation:isolate;display:grid;place-items:center;width:122px;height:124px;min-width:122px;min-height:124px;padding:0;border:0!important;border-radius:0;background:transparent!important;color:inherit;box-shadow:none!important;overflow:visible;cursor:pointer;transition:transform .22s var(--ease)}
+.assistant-launch::before{content:"";position:absolute;z-index:-1;left:22%;right:22%;bottom:7px;height:10px;border-radius:50%;background:rgba(25,19,86,.2);filter:blur(7px);animation:assistantGroundShadow 3.1s ease-in-out infinite}
+.assistant-launch:hover,.assistant-launch.active{transform:translateY(-3px);box-shadow:none!important}
+.assistant-launch:focus-visible{outline:3px solid var(--accent);outline-offset:1px;border-radius:50%}
+.assistant-launch .assistant-bot-image{display:block;width:120px;height:120px;max-width:none;object-fit:contain;filter:drop-shadow(0 10px 9px rgba(15,10,67,.26));transform-origin:center bottom;animation:assistantMascotMotion 3.1s ease-in-out infinite;transition:filter .2s}
+.assistant-launch:hover .assistant-bot-image{animation-duration:1.5s;filter:drop-shadow(0 14px 11px rgba(15,10,67,.32))}
+.assistant-launch-copy,.assistant-launch-pulse,.assistant-bot-orbit,.assistant-bot-spark{display:none!important}
+.assistant-panel{inset-inline-end:0;bottom:136px;width:min(456px,calc(100vw - 32px));height:min(700px,calc(100dvh - 165px));min-height:min(430px,calc(100dvh - 165px));border:1px solid color-mix(in srgb,var(--brand-2) 15%,var(--line));border-radius:28px;background:var(--surface);box-shadow:0 28px 86px rgba(18,16,67,.32);transform-origin:bottom right}
+.assistant-head{position:relative;isolation:isolate;min-height:82px;padding:15px 18px;overflow:hidden;background:linear-gradient(130deg,#24205f 0%,#39329f 56%,#6158f1 100%)}
+.assistant-head::before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:radial-gradient(circle at 12% -25%,rgba(255,255,255,.24),transparent 46%),radial-gradient(circle at 92% 120%,rgba(213,241,91,.18),transparent 38%)}
+.assistant-brand{gap:12px}.assistant-brand b{font-size:1.08rem;letter-spacing:.2px}.assistant-brand small{margin-top:3px;color:rgba(255,255,255,.78);font-size:.74rem}
+.assistant-mark{width:54px;height:54px;flex:none;border-radius:0;background:transparent;color:#fff;overflow:visible}
+.assistant-mark-bot{background:transparent!important}
+.assistant-mark .assistant-bot-image{width:56px;height:56px;max-width:none;object-fit:contain;animation:none;filter:drop-shadow(0 5px 5px rgba(11,8,54,.24))}
+.assistant-head-actions{gap:7px}.assistant-head-btn{width:39px;height:39px;border:1px solid rgba(255,255,255,.15);border-radius:13px;background:rgba(255,255,255,.1)}
+.assistant-head-btn:hover{background:rgba(255,255,255,.22);transform:translateY(-1px)}
+.assistant-trust{min-height:38px;padding:9px 16px;background:var(--surface-2);font-size:.76rem}.assistant-trust i{font-size:.82rem}
+.assistant-live-dot{width:8px;height:8px}
+.assistant-messages{min-height:0;padding:20px 17px 10px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface-2) 42%,var(--surface)),var(--surface) 34%)}
+.assistant-welcome{min-height:230px;padding:20px 18px;gap:0}
+.assistant-welcome-kicker{display:inline-flex;align-items:center;gap:7px;margin-bottom:14px;padding:6px 11px;border:1px solid color-mix(in srgb,var(--success) 24%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--success-soft) 66%,var(--surface));color:var(--success);font-size:.72rem;font-weight:800}
+.assistant-welcome-dot{width:7px;height:7px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px var(--success-soft)}
+.assistant-welcome-mark{width:54px;height:54px;margin-bottom:13px;border-radius:18px;background:linear-gradient(145deg,var(--brand-soft),var(--purple-soft));box-shadow:0 9px 22px rgba(58,51,160,.12);font-size:1.35rem}
+.assistant-welcome>b{font-size:1.05rem;line-height:1.45}.assistant-welcome>p{max-width:300px;margin-top:8px;font-size:.86rem;line-height:1.7}
+.assistant-message{gap:9px;margin-bottom:15px}.assistant-msg-avatar{width:32px;height:32px;border-radius:11px;font-size:.78rem}
+.assistant-bubble-wrap{max-width:88%}
+.assistant-bubble{padding:11px 14px;border:1px solid color-mix(in srgb,var(--brand-2) 9%,var(--line));border-radius:17px 5px 17px 17px;background:var(--surface-2);font-size:.9rem;line-height:1.75}
+.assistant-message.from-user .assistant-bubble{border-radius:5px 17px 17px 17px;background:linear-gradient(135deg,var(--brand-2),var(--brand));box-shadow:0 7px 17px rgba(58,51,160,.15)}
+.assistant-suggestions{gap:8px;padding:9px 16px 12px;max-height:104px}
+.assistant-suggestion{padding:8px 12px;border-color:color-mix(in srgb,var(--brand-2) 18%,var(--line));background:var(--surface);font-size:.76rem;box-shadow:0 2px 8px rgba(16,14,66,.035)}
+.assistant-suggestion:hover{transform:translateY(-1px);box-shadow:0 5px 14px rgba(58,51,160,.12)}
+.assistant-composer-mode{display:flex;align-items:center;gap:7px;min-height:30px;padding:6px 16px 4px;background:var(--surface);color:var(--muted);font-size:.72rem;font-weight:700}
+.assistant-composer-mode i{color:var(--brand-2);font-size:.78rem}
+.assistant-composer{gap:9px;padding:4px 14px 11px;border-top:0;background:var(--surface)}
+.assistant-composer textarea{min-height:48px;max-height:120px;padding:11px 13px;border-radius:15px;font-size:.9rem;line-height:1.6}
+.assistant-composer button{width:47px;height:47px;border-radius:15px;background:linear-gradient(145deg,#5148e8,#39329f);box-shadow:0 6px 16px rgba(58,51,160,.25)}
+.assistant-composer button:hover{transform:translateY(-2px) scale(1.03)}
+.assistant-footnote{padding:0 10px 11px;font-size:.68rem}
+.assistant-action-card{border-radius:18px}.assistant-action-buttons button{cursor:pointer}
+@keyframes assistantMascotMotion{0%,100%{transform:translate3d(0,0,0) rotate(-2deg) scale(1)}50%{transform:translate3d(0,-8px,0) rotate(2.2deg) scale(1.025)}}
+@keyframes assistantGroundShadow{0%,100%{transform:scaleX(.92);opacity:.34}50%{transform:scaleX(.72);opacity:.18}}
+@media(max-width:700px){
+  .assistant-root{inset-inline-end:10px;bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+  .assistant-launch{width:102px;height:104px;min-width:102px;min-height:104px}
+  .assistant-launch .assistant-bot-image{width:100px;height:100px}
+  .assistant-panel{bottom:116px;width:min(430px,calc(100vw - 24px));height:min(620px,calc(100dvh - 210px));min-height:min(340px,calc(100dvh - 210px));border-radius:24px;transform-origin:bottom left}
+  .assistant-head{min-height:74px;padding:12px 14px}.assistant-mark{width:48px;height:48px}.assistant-mark .assistant-bot-image{width:51px;height:51px}
+  .assistant-trust{padding:8px 13px;font-size:.72rem}.assistant-messages{padding:15px 12px 8px}.assistant-suggestions{padding:7px 12px 10px;max-height:94px}
+  .assistant-composer-mode{padding-inline:13px;font-size:.68rem}.assistant-composer{padding:4px 11px 9px}.assistant-composer textarea{min-height:45px}.assistant-composer button{width:44px;height:44px}
+}
+@media(max-width:380px){.assistant-launch{width:94px;height:96px;min-width:94px;min-height:96px}.assistant-launch .assistant-bot-image{width:94px;height:94px}.assistant-panel{width:calc(100vw - 18px);inset-inline-end:-4px}}
+@media(prefers-reduced-motion:reduce){.assistant-launch,.assistant-launch::before,.assistant-launch .assistant-bot-image{animation:none!important;transition:none!important;will-change:auto}.assistant-panel{transition:none!important}}

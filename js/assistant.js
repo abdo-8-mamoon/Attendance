@@ -36,15 +36,15 @@
         <div class="assistant-trust"><i class="fa-solid fa-shield-halved"></i><span>إجابات وصلاحيات مناسبة لحسابك</span><span class="assistant-live-dot"></span></div>
         <div class="assistant-messages" id="assistantMessages" role="log" aria-live="polite" aria-relevant="additions text"></div>
         <div class="assistant-suggestions" id="assistantSuggestions"></div>
+        <div class="assistant-composer-mode"><i class="fa-solid fa-keyboard" aria-hidden="true"></i><span>محادثة نصية فقط — لا صور أو تسجيلات صوتية</span></div>
         <form class="assistant-composer" id="assistantForm">
-          <textarea id="assistantInput" rows="1" maxlength="1200" placeholder="اكتب سؤالك هنا…" aria-label="اكتب سؤالك"></textarea>
+          <textarea id="assistantInput" rows="1" maxlength="1200" placeholder="اكتب رسالتك للمساعد…" aria-label="اكتب رسالتك" dir="auto"></textarea>
           <button type="submit" id="assistantSend" aria-label="إرسال" title="إرسال"><i class="fa-solid fa-arrow-up"></i></button>
         </form>
-        <div class="assistant-footnote">قدّم المساعد المهام كتأكيد قبل تنفيذها</div>
+        <div class="assistant-footnote">لن ينفّذ أي إجراء على النظام إلا بعد تأكيدك</div>
       </section>
       <button type="button" class="assistant-launch" id="assistantLaunch" aria-label="افتح Assistant — ${roleLabel()}" title="Assistant" aria-expanded="false">
-        <span class="assistant-bot-orbit" aria-hidden="true"><span class="assistant-bot-frame">${assistantBotImage()}</span><span class="assistant-bot-spark"></span></span>
-        <span class="assistant-launch-copy"><b>Assistant</b><small>${roleLabel()}</small></span><span class="assistant-launch-pulse" aria-hidden="true"></span>
+        ${assistantBotImage()}
       </button>`;
 
     el.querySelector('#assistantLaunch').addEventListener('click', togglePanel);
@@ -113,6 +113,12 @@
     if (!history.length) {
       const welcome = document.createElement('div');
       welcome.className = 'assistant-welcome';
+      const kicker = document.createElement('span');
+      kicker.className = 'assistant-welcome-kicker';
+      const statusDot = document.createElement('span');
+      statusDot.className = 'assistant-welcome-dot';
+      statusDot.setAttribute('aria-hidden', 'true');
+      kicker.append(statusDot, document.createTextNode('جاهز لمساعدتك'));
       const badge = document.createElement('span');
       badge.className = 'assistant-welcome-mark';
       badge.innerHTML = '<i class="fa-solid fa-sparkles"></i>';
@@ -122,7 +128,7 @@
       desc.textContent = session?.role === 'manager'
         ? 'اسأل عن طلبات الإجازة أو الحضور أو الرواتب، أو اطلب فتح صفحة.'
         : 'اسأل عن حضورك أو إجازاتك أو راتبك، أو اطلب فتح صفحة.';
-      welcome.append(badge, title, desc);
+      welcome.append(kicker, badge, title, desc);
       box.appendChild(welcome);
       return;
     }
