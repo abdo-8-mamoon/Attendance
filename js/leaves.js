@@ -25,13 +25,17 @@ function leavesManagerRender() {
     </div>
     <div id="lvTable">${skeletonRows(5, 60)}</div>
     <div class="pager" id="lvPager"></div>
+  </div>
+  <div class="card leave-team-balances-card" style="margin-top:16px">
+    <div class="card-head"><div><h2>أرصدة الإجازات لكل الموظفين</h2><p class="muted">الرصيد المتبقي للسنة الحالية، للموظفين التابعين لشركتك.</p></div><span class="badge info" id="lvBalanceYear"></span></div>
+    <div id="lvTeamBalances">${skeletonRows(4, 54)}</div>
   </div>`;
 }
 
 async function leavesManagerMount() {
   const sync = await supabaseClient.rpc('sync_absence_leave_balance_usage');
   if (sync.error) console.warn('تعذر تحديث استهلاك رصيد الغياب تلقائيًا:', sync.error.message);
-  await Promise.all([lvLoadCounts(), lvLoadPage()]);
+  await Promise.all([lvLoadCounts(), lvLoadPage(), lvLoadTeamBalances()]);
 }
 
 async function lvLoadCounts() {
@@ -78,6 +82,32 @@ async function lvLoadPage() {
   lvRenderTable();
 }
 
+async function lvLoadTeamBalances() {
+  const box = document.getElementById('lvTeamBalances'); if (!box) return;
+  const year = Number(cairoYMD().slice(0, 4));
+  const yearLabel = document.getElementById('lvBalanceYear'); if (yearLabel) yearLabel.textContent = `السنة ${year}`;
+  const staffResult = await fetchAllRows(() => supabaseClient.from('employees').select('id,full_name,employee_code,department,leave_balance_days').eq('company_id', session.company_id).order('full_name'), 10000);
+  if (staffResult.error) { box.innerHTML = emptyBlock('fa-triangle-exclamation', 'تعذر تحميل أرصدة الموظفين', staffResult.error.message); return; }
+  const staff = staffResult.data || [];
+  if (!staff.length) { box.innerHTML = emptyBlock('fa-users-slash', 'لا يوجد موظفون مسجلون'); return; }
+  const byEmployee = new Map();
+  const idBatches = [];
+  for (let i = 0; i < staff.length; i += 250) idBatches.push(staff.slice(i, i + 250).map((e) => e.id));
+  for (let i = 0; i < idBatches.length; i += 4) {
+    const results = await Promise.all(idBatches.slice(i, i + 4).map((ids) => supabaseClient.rpc('leave_balances', { p_employee_ids: ids, p_year: year })));
+    const failed = results.find((result) => result.error);
+    if (failed) { box.innerHTML = emptyBlock('fa-triangle-exclamation', 'تعذر تحميل أرصدة الموظفين', failed.error.message); return; }
+    results.forEach((result) => (result.data || []).filter((b) => b.policy_key === 'annual').forEach((b) => byEmployee.set(b.employee_id, b)));
+  }
+  box.innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>الموظف</th><th>القسم</th><th>الرصيد المتبقي</th></tr></thead><tbody>${staff.map((e) => {
+    const b = byEmployee.get(e.id);
+    const quota = b?.quota ?? e.leave_balance_days ?? null;
+    const remaining = b?.remaining ?? null;
+    const balanceText = remaining == null ? '<span class="muted">غير متاح</span>' : `<b>${fmtNum(remaining)}</b> <small class="muted">من ${quota == null ? '—' : fmtNum(quota)} يوم</small>`;
+    return `<tr><td><div class="person">${avatarHtml(e.full_name, null, 'sm')}<div><b>${esc(e.full_name || '—')}</b><small class="muted">${esc(e.employee_code || '')}</small></div></div></td><td>${esc(e.department || '—')}</td><td>${balanceText}</td></tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+
 function lvBalanceCell(l) {
   const k = 'annual';
   const b = _lv.bal.get(`${l.employee_id}|${k}|${l.start_date.slice(0, 4)}`); if (!b) return '—';
@@ -94,7 +124,7 @@ function lvRenderTable() {
   box.innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>الموظف</th><th>نوع الإجازة</th><th>الفترة</th><th>الأيام</th><th>الرصيد (قبل ← بعد)</th><th>الحالة</th><th></th></tr></thead><tbody>
   ${_lv.rows.map((l) => `<tr>
     <td><div class="person">${avatarHtml(l.employees.full_name, null, 'sm')}<div><b>${esc(l.employees.full_name)}</b><small>${esc(l.employees.department || '')}</small></div></div></td>
-    <td>${esc(l.leave_type)}${l.attachment_path ? ' <i class="fa-solid fa-paperclip muted" title="مرفق"></i>' : ''}</td>
+    <td>${esc(leaveTypeLabel(l.leave_type))}${l.attachment_path ? ' <i class="fa-solid fa-paperclip muted" title="مرفق"></i>' : ''}</td>
     <td>${esc(leavePeriod(l))}<br><small class="muted">قُدّم ${esc(timeAgo(l.created_at))}</small></td>
     <td class="num"><b>${fmtNum(l.days)}</b></td>
     <td>${lvBalanceCell(l)}</td>
@@ -136,7 +166,7 @@ async function openLeaveDetails(id) {
   openModal(`<div class="modal-head"><h3>تفاصيل طلب الإجازة</h3><button class="close" onclick="closeModal()">×</button></div>
   <div class="modal-body">
     <div class="person" style="margin-bottom:16px">${avatarHtml(l.employees?.full_name, null)}<div><b style="font-size:1.1rem">${esc(l.employees?.full_name || '')}</b><small>${esc(l.employees?.job_title || '')} • ${esc(l.employees?.department || '')}</small></div><span style="margin-inline-start:auto">${leaveBadge(l.status)}</span></div>
-    <div class="info-grid" style="margin-bottom:16px"><div class="info-tile"><small>نوع الإجازة</small><b>${esc(l.leave_type)}</b></div><div class="info-tile"><small>الفترة</small><b>${esc(leavePeriod(l))}</b></div><div class="info-tile"><small>عدد أيام العمل</small><b>${fmtNum(l.days)} يوم</b></div><div class="info-tile"><small>تاريخ الطلب</small><b>${esc(fmtDateAr(l.created_at.slice(0, 10)))}</b></div></div>
+    <div class="info-grid" style="margin-bottom:16px"><div class="info-tile"><small>نوع الإجازة</small><b>${esc(leaveTypeLabel(l.leave_type))}</b></div><div class="info-tile"><small>الفترة</small><b>${esc(leavePeriod(l))}</b></div><div class="info-tile"><small>عدد أيام العمل</small><b>${fmtNum(l.days)} يوم</b></div><div class="info-tile"><small>تاريخ الطلب</small><b>${esc(fmtDateAr(l.created_at.slice(0, 10)))}</b></div></div>
     <div class="form-group"><label>السبب</label><div class="info-tile">${esc(l.reason || '—')}</div></div>
     ${l.status === 'rejected' && l.rejection_reason ? `<div class="form-group"><label>سبب الرفض</label><div class="info-tile">${esc(l.rejection_reason)}</div></div>` : ''}
     <div class="form-group"><label>المرفق</label>${att}</div>
@@ -194,7 +224,7 @@ function leRender() {
   const rows = _le.tab === 'all' ? _le.rows : _le.rows.filter((l) => l.status === _le.tab);
   if (!rows.length) { list.innerHTML = emptyBlock('fa-umbrella-beach', 'لا توجد طلبات هنا', 'اضغط "طلب إجازة جديد" لتقديم أول طلب.'); return; }
   list.innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>الطلب</th><th>الفترة</th><th>الأيام</th><th>السبب</th><th>الحالة</th><th></th></tr></thead><tbody>${rows.map((l) => `<tr>
-    <td><b>إجازة</b>${l.attachment_path ? ' <i class="fa-solid fa-paperclip muted"></i>' : ''}<br><small class="muted">قُدّم ${esc(timeAgo(l.created_at))}</small></td>
+    <td><b>إجازة يومية</b>${l.attachment_path ? ' <i class="fa-solid fa-paperclip muted"></i>' : ''}<br><small class="muted">قُدّم ${esc(timeAgo(l.created_at))}</small></td>
     <td>${esc(leavePeriod(l))}</td><td class="num"><b>${fmtNum(l.days)}</b></td>
     <td style="max-width:240px">${esc(l.reason || '—')}</td>
     <td>${leaveBadge(l.status)}${l.status === 'rejected' && l.rejection_reason ? `<br><small class="muted">السبب: ${esc(l.rejection_reason)}</small>` : ''}</td>
@@ -235,7 +265,7 @@ async function openLeaveRequest(id) {
   const l = _lrEditing || {}, today = cairoYMD();
   openModal(`<div class="modal-head"><h3>${_lrEditing ? 'تعديل طلب الإجازة' : 'طلب إجازة جديد'}</h3><button class="close" onclick="closeModal()">×</button></div>
   <div class="modal-body">
-    <div class="info-tile" style="margin-bottom:14px"><b>نوع الطلب: إجازة</b></div>
+    <div class="info-tile" style="margin-bottom:14px"><b>نوع الطلب: إجازة يومية</b></div>
     <div class="form-grid"><div class="form-group"><label>من تاريخ</label><input id="lr-start" type="date" class="form-control ltr" value="${esc(l.start_date || today)}" onchange="lrPreview()"></div>
     <div class="form-group"><label>إلى تاريخ</label><input id="lr-end" type="date" class="form-control ltr" value="${esc(l.end_date || today)}" onchange="lrPreview()"></div></div>
     <div class="leave-preview" id="lr-preview"></div>

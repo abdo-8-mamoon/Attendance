@@ -136,7 +136,7 @@ function anPaint() {
   if (dp.length > 1) { const r = dp.map((d) => pct(d.present_days, d.expected_days)); document.getElementById('anDeptI').innerHTML = anInsight(`أفضل حضور في <b>${esc(dp[r.indexOf(Math.max(...r))].department)}</b> (${Math.max(...r)}%) • الأقل في <b>${esc(dp[r.indexOf(Math.min(...r))].department)}</b> (${Math.min(...r)}%)`); }
 
   /* 6) leaves per month + per type */
-  const lm = Array(12).fill(0), lt = {}; D.leaves.filter((x) => x.status === 'approved').forEach((x) => { lm[x.month - 1] += x.days; lt[x.leave_type] = (lt[x.leave_type] || 0) + x.days; });
+  const lm = Array(12).fill(0), lt = {}; D.leaves.filter((x) => x.status === 'approved').forEach((x) => { lm[x.month - 1] += x.days; const label = leaveTypeLabel(x.leave_type); lt[label] = (lt[label] || 0) + x.days; });
   const MN = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   drawChart('anLeaveM', { type: 'bar', data: { labels: MN, datasets: [{ label: 'أيام إجازة معتمدة', data: lm, backgroundColor: c.purple, borderRadius: 8 }] }, options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } });
   const tot = sumBy(lm, (x) => x), pend = sumBy(D.leaves.filter((x) => x.status === 'pending'), (x) => x.days);

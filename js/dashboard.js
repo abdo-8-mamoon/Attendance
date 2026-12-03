@@ -107,7 +107,7 @@ async function managerDashMount() {
     /* pending leaves */
     const pl = pend.data || [];
     document.getElementById('dashLeaves').innerHTML = pl.length ? pl.map((l) => `<div class="person" style="justify-content:space-between;padding:10px 0;border-bottom:1px dashed var(--line);gap:10px;flex-wrap:wrap">
-      <div class="person">${avatarHtml(l.employees?.full_name, null, 'sm')}<div><b>${esc(l.employees?.full_name || '—')}</b><small>${esc(l.leave_type)} • ${fmtNum(l.days)} يوم • ${esc(fmtDateAr(l.start_date, { day: 'numeric', month: 'short' }))}${l.end_date !== l.start_date ? ' ← ' + esc(fmtDateAr(l.end_date, { day: 'numeric', month: 'short' })) : ''}</small></div></div>
+      <div class="person">${avatarHtml(l.employees?.full_name, null, 'sm')}<div><b>${esc(l.employees?.full_name || '—')}</b><small>${esc(leaveTypeLabel(l.leave_type))} • ${fmtNum(l.days)} يوم • ${esc(fmtDateAr(l.start_date, { day: 'numeric', month: 'short' }))}${l.end_date !== l.start_date ? ' ← ' + esc(fmtDateAr(l.end_date, { day: 'numeric', month: 'short' })) : ''}</small></div></div>
       <div><button class="action-btn ok" title="موافقة" onclick="decideLeave('${l.id}','approved')"><i class="fa-solid fa-check"></i></button><button class="action-btn danger" title="رفض" onclick="decideLeave('${l.id}','rejected')"><i class="fa-solid fa-xmark"></i></button></div></div>`).join('') + ((pend.count || 0) > pl.length ? `<p class="muted" style="margin-top:10px">و ${fmtNum(pend.count - pl.length)} طلبات أخرى</p>` : '')
       : emptyBlock('fa-circle-check', 'لا توجد طلبات معلقة', 'كل طلبات الإجازة تمت مراجعتها.');
 

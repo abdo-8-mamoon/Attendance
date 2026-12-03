@@ -17,6 +17,7 @@ function fmtTimeAr(iso) { if (!iso) return '—'; return new Intl.DateTimeFormat
 function longToday() { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ }).format(new Date()); }
 function monthLabel(ymd) { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' }).format(new Date(ymd.slice(0, 7) + '-15T12:00:00')); }
 function greeting() { const h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: TZ }).format(new Date())); return h < 12 ? 'صباح الخير' : h < 18 ? 'نهارك سعيد' : 'مساء الخير'; }
+function leaveTypeLabel(type) { return type ? 'إجازة يومية' : '—'; }
 
 function timeAgo(iso) {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);

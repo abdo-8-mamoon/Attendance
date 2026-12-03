@@ -11,6 +11,7 @@
   const root = () => document.getElementById('attendanceAssistantRoot');
   const isReady = () => !!session && ['manager', 'employee'].includes(session.role);
   const roleLabel = () => session?.role === 'manager' ? 'مساعد المدير' : 'مساعد الموظف';
+  const firstName = () => String(session?.name || '').trim().split(/\s+/)[0] || 'صديقي';
   const suggestions = () => session?.role === 'manager'
     ? ['اعرض الموظفين ورواتبهم', 'إيه الطلبات المعلّقة؟', 'افتح كشف الرواتب', 'افتح المأموريات']
     : ['كام رصيد إجازاتي؟', 'اعرض دليل زملائي', 'إيه قواعد التأخير؟', 'إزاي أسجل الانصراف؟'];
@@ -27,6 +28,8 @@
     const el = root();
     if (!el || !isReady()) return;
     el.classList.remove('hidden');
+    const welcomeName = escapeHtml(firstName());
+    const launchWelcome = session.role === 'manager' ? `أهلًا يا ${welcomeName}! اسألني عن فريقك أو اطلب مني مساعدة.` : `أهلًا يا ${welcomeName}! اسألني عن حضورك أو إجازتك.`;
     el.innerHTML = `
       <section class="assistant-panel" id="assistantPanel" aria-label="${roleLabel()}" aria-hidden="true">
         <header class="assistant-head">
@@ -43,11 +46,14 @@
         </form>
         <div class="assistant-footnote">لن ينفّذ أي إجراء على النظام إلا بعد تأكيدك</div>
       </section>
-      <button type="button" class="assistant-launch" id="assistantLaunch" aria-label="افتح Assistant — ${roleLabel()}" title="Assistant" aria-expanded="false">
+      <button type="button" class="assistant-launch" id="assistantLaunch" aria-label="افتح Assistant — ${roleLabel()}، ترحيب ${welcomeName}" title="Assistant" aria-expanded="false">
+        <span class="assistant-launch-greeting" id="assistantLaunchGreeting"><i class="fa-solid fa-hand-point-left" aria-hidden="true"></i><span>${launchWelcome}</span></span>
         ${assistantBotImage()}
       </button>`;
 
-    el.querySelector('#assistantLaunch').addEventListener('click', togglePanel);
+    const greeting = el.querySelector('#assistantLaunchGreeting');
+    const greetingTimer = window.setTimeout(() => greeting?.classList.add('is-hidden'), 12000);
+    el.querySelector('#assistantLaunch').addEventListener('click', () => { window.clearTimeout(greetingTimer); greeting?.classList.add('is-hidden'); togglePanel(); });
     el.querySelector('#assistantClose').addEventListener('click', togglePanel);
     el.querySelector('#assistantNew').addEventListener('click', newConversation);
     el.querySelector('#assistantForm').addEventListener('submit', onSubmit);
@@ -123,7 +129,7 @@
       badge.className = 'assistant-welcome-mark';
       badge.innerHTML = '<i class="fa-solid fa-sparkles"></i>';
       const title = document.createElement('b');
-      title.textContent = session?.role === 'manager' ? `أهلًا ${session?.name || ''}، أساعدك في إدارة الفريق` : `أهلًا ${session?.name || ''}، أنا هنا لمساعدتك`;
+      title.textContent = session?.role === 'manager' ? `أهلًا ${firstName()}، أساعدك في إدارة الفريق` : `أهلًا ${firstName()}، أنا هنا لمساعدتك`;
       const desc = document.createElement('p');
       desc.textContent = session?.role === 'manager'
         ? 'اسأل عن طلبات الإجازة أو الحضور أو الرواتب، أو اطلب فتح صفحة.'
