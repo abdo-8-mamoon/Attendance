@@ -156,7 +156,7 @@ async function buildContext(db: any, role: Role, companyId: string, userId: stri
     if (wantsLeaves) {
       const [balance, leaves] = await Promise.all([
         db.rpc("leave_balances", { p_employee_ids: [employee.id], p_year: null }),
-        db.from("leaves").select("start_date,end_date,days,status,reason,rejection_reason,created_at")
+        db.from("leaves").select("id,start_date,end_date,days,status,reason,rejection_reason,created_at")
           .eq("employee_id", employee.id).order("created_at", { ascending: false }).limit(12),
       ]);
       if (!balance.error) context.leaveBalances = balance.data || [];
