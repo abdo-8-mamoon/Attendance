@@ -20,8 +20,10 @@
     return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  function assistantBotImage() {
-    return '<img class="assistant-bot-image" src="assets/assistant-bot-mascot.png" alt="" aria-hidden="true" draggable="false" decoding="async">';
+  function assistantBotImage(pose = 'wave') {
+    const pointing = pose === 'point';
+    const src = pointing ? 'assets/assistant-bot-pointing-512.png' : 'assets/assistant-bot-mascot.png';
+    return `<img class="assistant-bot-image${pointing ? ' assistant-bot-pointing-image' : ''}" src="${src}" alt="" aria-hidden="true" draggable="false" decoding="async">`;
   }
 
   function createWidget() {
@@ -47,8 +49,8 @@
         <div class="assistant-footnote">لن ينفّذ أي إجراء على النظام إلا بعد تأكيدك</div>
       </section>
       <button type="button" class="assistant-launch" id="assistantLaunch" aria-label="افتح Assistant — ${roleLabel()}، ترحيب ${welcomeName}" title="Assistant" aria-expanded="false">
-        <span class="assistant-launch-greeting" id="assistantLaunchGreeting"><i class="fa-solid fa-hand-point-left" aria-hidden="true"></i><span>${launchWelcome}</span></span>
-        ${assistantBotImage()}
+        <span class="assistant-launch-greeting" id="assistantLaunchGreeting"><i class="fa-solid fa-sparkles" aria-hidden="true"></i><span>${launchWelcome}</span></span>
+        ${assistantBotImage('point')}
       </button>`;
 
     const greeting = el.querySelector('#assistantLaunchGreeting');

@@ -1,6 +1,6 @@
 /* Milestones Group HR — service worker: network-first for the app shell, offline fallback from cache. */
-const CACHE = 'milestones-hr-v19';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'js/theme.js', 'js/ui.js?v=2', 'js/shell.js', 'js/notifications.js', 'js/dashboard.js?v=14', 'js/calendar.js?v=2', 'js/analytics.js?v=2', 'js/reports.js', 'js/leaves.js?v=15', 'js/profile.js', 'js/login-fx.js', 'js/assistant.js?v=5', 'assets/assistant-bot-mascot.png', 'manifest.json', 'logo-mark.png', 'logo-mark-light.png', 'app-icon-180.png', 'app-icon-192.png', 'app-icon-512.png', 'app-icon-192-maskable.png', 'app-icon-512-maskable.png'];
+const CACHE = 'milestones-hr-v20';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'js/theme.js', 'js/ui.js?v=2', 'js/shell.js', 'js/notifications.js', 'js/dashboard.js?v=14', 'js/calendar.js?v=2', 'js/analytics.js?v=2', 'js/reports.js', 'js/leaves.js?v=15', 'js/profile.js', 'js/login-fx.js', 'js/assistant.js?v=6', 'assets/assistant-bot-mascot.png', 'assets/assistant-bot-pointing-512.png', 'manifest.json', 'logo-mark.png', 'logo-mark-light.png', 'app-icon-180.png', 'app-icon-192.png', 'app-icon-512.png', 'app-icon-192-maskable.png', 'app-icon-512-maskable.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
