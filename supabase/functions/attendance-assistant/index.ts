@@ -275,6 +275,14 @@ function roleTools(role: Role) {
         },
       },
     });
+    tools.push({
+      type: "function",
+      function: {
+        name: "prepare_my_leave_change",
+        description: "جهّز تعديل تواريخ/سبب طلب إجازة معلّق أو إلغاءه. اختر request_id من myLeaveRequests فقط؛ كل تغيير يحتاج تأكيدًا صريحًا، ولا يمكن تعديل طلب مقبول أو طلب زميل.",
+        parameters: { type: "object", properties: { operation: { type: "string", enum: ["edit", "delete"] }, request_id: { type: "string" }, start_date: { type: "string" }, end_date: { type: "string" }, reason: { type: "string" } }, required: ["operation", "request_id"], additionalProperties: false },
+      },
+    });
   } else {
     tools.push({
       type: "function",
@@ -337,6 +345,7 @@ async function confirmAction(db: any, role: Role, companyId: string, userId: str
         const full_name = String(a.full_name || "").trim(), email = String(a.email || "").trim().toLowerCase(), phone = String(a.phone || "").trim();
         if (full_name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || phone.length < 7) throw new Error("إضافة الموظف تحتاج اسمًا وبريدًا صحيحًا ورقم هاتف صالحًا.");
         if (a.join_date && !validDate(a.join_date)) throw new Error("تاريخ الانضمام غير صالح.");
+        const quota = Math.floor(nonNegative(a.leave_balance_days ?? 21, "رصيد الإجازة"));
         const response = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/create-employee`, {
           method: "POST", headers: { Authorization: `Bearer ${token}`, apikey: Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "", "Content-Type": "application/json" },
           body: JSON.stringify({ full_name, email, phone, department: String(a.department || "").slice(0, 100), job_title: String(a.job_title || "").slice(0, 120), salary: nonNegative(a.salary ?? 0, "الراتب"), join_date: a.join_date || null, can_create_missions: a.can_create_missions === true }),
@@ -344,7 +353,6 @@ async function confirmAction(db: any, role: Role, companyId: string, userId: str
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || result?.ok !== true || !result.employee?.id || !result.temporary_password) throw new Error(result?.error || "تعذر إنشاء حساب الموظف.");
-        const quota = Math.floor(nonNegative(a.leave_balance_days ?? 21, "رصيد الإجازة"));
         const updated = await db.from("employees").update({ leave_balance_days: quota }).eq("id", result.employee.id).eq("company_id", companyId).select("id").maybeSingle();
         return { status: 200, payload: { answer: updated.error || !updated.data ? `تم إنشاء حساب ${full_name}، لكن تعذر حفظ رصيد الإجازة؛ راجعه من ملف الموظف.` : `تم إنشاء حساب ${full_name} وحفظ رصيد ${quota} يومًا. احتفظ بكلمة المرور المؤقتة الظاهرة مرة واحدة.`, credentials: { name: full_name, email, temporary_password: result.temporary_password, employee_code: result.employee_code || result.employee.employee_code } } };
       }
@@ -426,6 +434,24 @@ async function confirmAction(db: any, role: Role, companyId: string, userId: str
     }).select("id,start_date,end_date,days,status").single();
     if (saved.error) return { status: 400, payload: errorPayload("تعذر إرسال الطلب. استخدم نموذج الإجازة المعتاد أو راجع المدير.") };
     return { status: 200, payload: { answer: `تم إرسال طلب الإجازة للفترة من ${saved.data.start_date} إلى ${saved.data.end_date}، وهو الآن بانتظار قرار المدير.` } };
+  }
+
+  if (a.type === "employee_leave_change") {
+    if (role !== "employee") return { status: 403, payload: errorPayload("تعديل أو إلغاء الطلب متاح لصاحبه فقط.") };
+    if (typeof a.request_id !== "string" || !/^[0-9a-f-]{36}$/i.test(a.request_id) || !["edit", "delete"].includes(String(a.operation))) return { status: 400, payload: errorPayload("بيانات تغيير الطلب غير صالحة.") };
+    const employee = await db.from("employees").select("id").eq("profile_id", userId).eq("company_id", companyId).eq("status", "active").maybeSingle();
+    if (employee.error || !employee.data) return { status: 403, payload: errorPayload("لا يوجد ملف موظف نشط مرتبط بحسابك.") };
+    const current = await db.from("leaves").select("id,start_date,end_date,reason,status").eq("id", a.request_id).eq("employee_id", employee.data.id).eq("employee_profile_id", userId).eq("company_id", companyId).eq("status", "pending").maybeSingle();
+    if (current.error || !current.data) return { status: 409, payload: errorPayload("الطلب غير موجود أو لم يعد معلّقًا أو لا يخص حسابك.") };
+    if (a.operation === "delete") {
+      const removed = await db.from("leaves").delete().eq("id", current.data.id).eq("employee_id", employee.data.id).eq("status", "pending").select("id").maybeSingle();
+      if (removed.error || !removed.data) return { status: 409, payload: errorPayload("تعذر إلغاء الطلب؛ ربما قرر المدير فيه بالفعل.") };
+      return { status: 200, payload: { answer: `تم إلغاء طلب الإجازة من ${current.data.start_date} إلى ${current.data.end_date}.` } };
+    }
+    if (!validDate(a.start_date) || !validDate(a.end_date) || String(a.end_date) < String(a.start_date)) return { status: 400, payload: errorPayload("التواريخ غير صحيحة.") };
+    const saved = await db.from("leaves").update({ start_date: a.start_date, end_date: a.end_date, reason: typeof a.reason === "string" ? a.reason.trim().slice(0, 400) || null : null }).eq("id", current.data.id).eq("employee_id", employee.data.id).eq("company_id", companyId).eq("status", "pending").select("id,start_date,end_date").maybeSingle();
+    if (saved.error || !saved.data) return { status: 409, payload: errorPayload("تعذر تعديل الطلب؛ ربما قرر المدير فيه بالفعل أو تتداخل تواريخه مع طلب آخر.") };
+    return { status: 200, payload: { answer: `تم تعديل طلب الإجازة إلى الفترة من ${saved.data.start_date} إلى ${saved.data.end_date}.` } };
   }
 
   if (a.type === "leave_decision") {
@@ -555,6 +581,16 @@ Deno.serve(async (req: Request) => {
       }
       const proposal = { type: "submit_leave", start_date: args.start_date, end_date: args.end_date, reason: typeof args.reason === "string" ? args.reason.trim().slice(0, 400) : "" };
       return jsonResponse(200, { answer: "جهزت مسودة الطلب. راجع الفترة والسبب ثم اضغط تأكيد الإرسال إذا كانت صحيحة.", proposal }, origin);
+    }
+    if (toolCall.function.name === "prepare_my_leave_change") {
+      if (role !== "employee" || !/^[0-9a-f-]{36}$/i.test(String(args.request_id || "")) || !["edit", "delete"].includes(String(args.operation))) return jsonResponse(200, { answer: "حدد طلبًا معلّقًا من إجازاتك لتنفيذه." }, origin);
+      const employee = await db.from("employees").select("id").eq("profile_id", user.id).eq("company_id", companyId).eq("status", "active").maybeSingle();
+      if (employee.error || !employee.data) return jsonResponse(200, { answer: "لا يوجد ملف موظف نشط مرتبط بحسابك." }, origin);
+      const current = await db.from("leaves").select("id,start_date,end_date,reason,status").eq("id", args.request_id).eq("employee_id", employee.data.id).eq("employee_profile_id", user.id).eq("company_id", companyId).eq("status", "pending").maybeSingle();
+      if (current.error || !current.data) return jsonResponse(200, { answer: "الطلب غير موجود أو لم يعد معلّقًا أو لا يخصك." }, origin);
+      const proposal = { type: "employee_leave_change", operation: args.operation, request_id: current.data.id, start_date: args.operation === "edit" ? args.start_date || current.data.start_date : current.data.start_date, end_date: args.operation === "edit" ? args.end_date || current.data.end_date : current.data.end_date, reason: args.operation === "edit" ? typeof args.reason === "string" ? args.reason.slice(0, 400) : current.data.reason || "" : current.data.reason || "" };
+      if (args.operation === "edit" && (!validDate(proposal.start_date) || !validDate(proposal.end_date) || proposal.end_date < proposal.start_date)) return jsonResponse(200, { answer: "للتعديل أحتاج تاريخ بداية ونهاية صحيحين؛ اسألني بعد تحديدهما." }, origin);
+      return jsonResponse(200, { answer: "راجع بيانات طلبك. لن يتغير شيء قبل ضغط زر التأكيد.", proposal }, origin);
     }
     if (toolCall.function.name === "prepare_leave_decision") {
       if (role !== "manager" || typeof args.leave_id !== "string" || !["approved", "rejected"].includes(String(args.decision))) return jsonResponse(200, { answer: "مش قادر أجهز القرار بالبيانات دي. حدد الطلب المقصود." }, origin);

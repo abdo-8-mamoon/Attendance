@@ -154,9 +154,12 @@
         <div class="assistant-action-fields">
           <label>من تاريخ<input type="date" class="assistant-action-date" data-field="start_date" value="${escapeHtml(proposal.start_date)}"></label>
           <label>إلى تاريخ<input type="date" class="assistant-action-date" data-field="end_date" value="${escapeHtml(proposal.end_date)}"></label>
-          <label class="assistant-action-full">السبب<textarea maxlength="400" data-field="reason">${escapeHtml(proposal.reason || '')}</textarea></label>
+        <label class="assistant-action-full">السبب<textarea maxlength="400" data-field="reason">${escapeHtml(proposal.reason || '')}</textarea></label>
         </div>
         <div class="assistant-action-buttons"><button type="button" class="assistant-confirm" data-confirm>تأكيد الإرسال</button><button type="button" class="assistant-cancel" data-cancel>إلغاء</button></div>`;
+    } else if (proposal.type === 'employee_leave_change') {
+      const deleting = proposal.operation === 'delete';
+      card.innerHTML = `<div class="assistant-action-title"><i class="fa-solid ${deleting ? 'fa-trash' : 'fa-pen'}"></i><b>${deleting ? 'إلغاء طلب إجازة' : 'تعديل طلب إجازة معلّق'}</b></div><p class="assistant-action-note">${deleting ? 'سيُحذف طلب الإجازة المعلّق بعد التأكيد.' : 'يمكنك تعديل الفترة والسبب. سيُعاد فحص التداخل والحالة عند الحفظ.'}</p>${deleting ? `<div class="assistant-action-details"><div><small>الفترة الحالية</small><b dir="ltr">${escapeHtml(proposal.start_date)} — ${escapeHtml(proposal.end_date)}</b></div></div>` : `<div class="assistant-action-fields"><label>من تاريخ<input type="date" class="assistant-action-date" data-field="start_date" value="${escapeHtml(proposal.start_date)}"></label><label>إلى تاريخ<input type="date" class="assistant-action-date" data-field="end_date" value="${escapeHtml(proposal.end_date)}"></label><label class="assistant-action-full">السبب<textarea maxlength="400" data-field="reason">${escapeHtml(proposal.reason || '')}</textarea></label></div>`}<div class="assistant-action-buttons"><button type="button" class="assistant-confirm ${deleting ? 'is-danger' : ''}" data-confirm>${deleting ? 'تأكيد الإلغاء' : 'تأكيد التعديل'}</button><button type="button" class="assistant-cancel" data-cancel>إلغاء</button></div>`;
     } else {
       const approve = proposal.decision === 'approved';
       card.innerHTML = `
@@ -193,6 +196,10 @@
       payload.start_date = card.querySelector('[data-field="start_date"]').value;
       payload.end_date = card.querySelector('[data-field="end_date"]').value;
       payload.reason = card.querySelector('[data-field="reason"]').value.trim();
+    } else if (action.type === 'employee_leave_change' && action.operation === 'edit') {
+      payload.start_date = card.querySelector('[data-field="start_date"]').value;
+      payload.end_date = card.querySelector('[data-field="end_date"]').value;
+      payload.reason = card.querySelector('[data-field="reason"]').value.trim();
     } else if (action.type === 'leave_decision' && action.decision === 'rejected') {
       payload.rejection_reason = card.querySelector('[data-field="rejection_reason"]')?.value.trim() || '';
     }
@@ -217,7 +224,7 @@
       history = history.slice(-MAX_HISTORY);
       if (typeof toast === 'function') toast('تم تحديث الطلب بنجاح');
       if (result.credentials && typeof window.showAssistantCredentials === 'function') window.showAssistantCredentials(result.credentials);
-      if (typeof openPage === 'function') openPage(action.type === 'leave_decision' ? 'leaves' : ({ employee_update: 'employees', employee_create: 'employees', payroll_upsert: 'payroll', absence_decision: 'payroll', mission_save: 'missions' }[action.action] || 'dashboard'));
+      if (typeof openPage === 'function') openPage(action.type === 'leave_decision' || action.type === 'submit_leave' || action.type === 'employee_leave_change' ? 'leaves' : ({ employee_update: 'employees', employee_create: 'employees', payroll_upsert: 'payroll', absence_decision: 'payroll', mission_save: 'missions' }[action.action] || 'dashboard'));
     } catch (error) {
       confirm.disabled = false;
       confirm.textContent = original;
