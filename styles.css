@@ -598,10 +598,10 @@ html[dir="ltr"] body{font-family:'Cairo','Inter',system-ui,sans-serif}
 @media(prefers-reduced-motion:reduce){.assistant-launch,.assistant-launch::before,.assistant-launch .assistant-bot-image{animation:none!important;transition:none!important;will-change:auto}.assistant-panel{transition:none!important}}
 
 
-/* Personal welcome callout and a real pointing-pose mascot launcher */
+/* Personal welcome callout and waving, laughing mascot launcher */
 .assistant-launch{width:148px;height:150px;min-width:148px;min-height:150px}
 .assistant-launch .assistant-bot-image{width:144px;height:144px}
-.assistant-launch .assistant-bot-pointing-image{animation:assistantPointingMotion 2.5s ease-in-out infinite}
+.assistant-launch .assistant-bot-wave-image{animation:assistantPointingMotion 2.5s ease-in-out infinite}
 .assistant-launch-greeting{position:absolute;z-index:4;right:0;bottom:calc(100% + 13px);left:auto;box-sizing:border-box;width:min(280px,calc(100vw - 32px));min-width:0;display:flex;align-items:center;gap:10px;padding:12px 15px;border:1px solid color-mix(in srgb,var(--brand-2) 22%,var(--line));border-radius:20px 20px 8px 20px;background:linear-gradient(145deg,color-mix(in srgb,var(--brand-soft) 45%,var(--surface)),var(--surface));color:var(--text);box-shadow:0 14px 34px rgba(20,17,75,.23);font-size:.87rem;font-weight:800;line-height:1.55;text-align:right;opacity:1;visibility:visible;transform:translateY(0) scale(1);transform-origin:bottom right;transition:opacity .25s,visibility .25s,transform .25s;animation:assistantGreetingEnter .52s cubic-bezier(.2,.8,.2,1) both}
 .assistant-launch-greeting::after{content:"";position:absolute;right:22px;bottom:-7px;width:13px;height:13px;border-right:1px solid color-mix(in srgb,var(--brand-2) 22%,var(--line));border-bottom:1px solid color-mix(in srgb,var(--brand-2) 22%,var(--line));background:var(--surface);transform:rotate(45deg)}
 .assistant-launch-greeting>i{flex:none;color:var(--brand-2);font-size:1.05rem}
@@ -610,4 +610,37 @@ html[dir="ltr"] body{font-family:'Cairo','Inter',system-ui,sans-serif}
 @keyframes assistantPointingMotion{0%,100%{transform:translate3d(0,0,0) rotate(-1deg) scale(1)}50%{transform:translate3d(0,-7px,0) rotate(1deg) scale(1.025)}}
 @media(max-width:700px){.assistant-launch{width:124px;height:126px;min-width:124px;min-height:126px}.assistant-launch .assistant-bot-image{width:120px;height:120px}.assistant-launch-greeting{bottom:calc(100% + 9px);width:min(260px,calc(100vw - 24px));padding:10px 13px;font-size:.82rem}.assistant-panel{bottom:138px}}
 @media(max-width:380px){.assistant-launch{width:110px;height:112px;min-width:110px;min-height:112px}.assistant-launch .assistant-bot-image{width:108px;height:108px}.assistant-launch-greeting{width:min(238px,calc(100vw - 20px));font-size:.79rem}.assistant-panel{bottom:124px}}
-@media(prefers-reduced-motion:reduce){.assistant-launch-greeting{animation:none!important;transition:none!important}.assistant-launch .assistant-bot-pointing-image{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.assistant-launch-greeting{animation:none!important;transition:none!important}.assistant-launch .assistant-bot-wave-image{animation:none!important}}
+
+
+/* Assistant: keep the callout fully visible and give the mascot a visible hello wave and laugh. */
+.assistant-launch .assistant-mascot-motion{display:grid;place-items:center;width:144px;height:144px;animation:assistantMascotMotion 2.9s ease-in-out infinite;will-change:transform}
+.assistant-launch .assistant-mascot-motion .assistant-bot-image{width:100%;height:100%;animation:none;transform-origin:center center}
+.assistant-launch .assistant-mascot-motion .assistant-bot-wave-image{animation:assistantWaveLaugh 2.8s ease-in-out infinite}
+.assistant-launch-greeting{right:auto;left:0;bottom:calc(100% + 3px);width:min(310px,calc(100vw - 28px));max-width:calc(100vw - 28px);padding:12px 15px;white-space:normal;overflow-wrap:anywhere;text-align:right;transform-origin:bottom left}
+.assistant-launch-greeting>span{display:block;flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.55}
+.assistant-launch-greeting::after{right:auto;left:68px}
+@keyframes assistantWaveLaugh{
+  0%,100%{transform:translate3d(0,0,0) rotate(0) scale(1)}
+  12%{transform:translate3d(0,-3px,0) rotate(-2deg) scale(1.01)}
+  20%{transform:translate3d(0,-1px,0) rotate(3.5deg) scale(1.005)}
+  28%{transform:translate3d(0,-3px,0) rotate(-3.5deg) scale(1.01)}
+  36%{transform:translate3d(0,-1px,0) rotate(3deg) scale(1.005)}
+  44%{transform:translate3d(0,-2px,0) rotate(-2deg) scale(1.01)}
+  52%{transform:translate3d(0,0,0) rotate(0) scale(1)}
+  60%{transform:translate3d(0,-3px,0) rotate(-2deg) scale(1.015)}
+  66%{transform:translate3d(0,-5px,0) rotate(2deg) scale(1.025)}
+  72%{transform:translate3d(0,-2px,0) rotate(-2deg) scale(1.015)}
+  78%{transform:translate3d(0,0,0) rotate(0) scale(1)}
+}
+@media(max-width:700px){
+  .assistant-launch .assistant-mascot-motion{width:120px;height:120px}
+  .assistant-launch-greeting{width:min(290px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:11px 13px;font-size:.86rem}
+  .assistant-launch-greeting::after{left:52px}
+}
+@media(max-width:380px){
+  .assistant-launch .assistant-mascot-motion{width:108px;height:108px}
+  .assistant-launch-greeting{width:min(270px,calc(100vw - 20px));max-width:calc(100vw - 20px);font-size:.82rem}
+  .assistant-launch-greeting::after{left:44px}
+}
+@media(prefers-reduced-motion:reduce){.assistant-launch .assistant-mascot-motion,.assistant-launch .assistant-bot-wave-image{animation:none!important}}

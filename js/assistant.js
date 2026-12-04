@@ -20,10 +20,10 @@
     return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  function assistantBotImage(pose = 'wave') {
-    const pointing = pose === 'point';
-    const src = pointing ? 'assets/assistant-bot-pointing-512.png' : 'assets/assistant-bot-mascot.png';
-    return `<img class="assistant-bot-image${pointing ? ' assistant-bot-pointing-image' : ''}" src="${src}" alt="" aria-hidden="true" draggable="false" decoding="async">`;
+  function assistantBotImage(pose = 'mascot') {
+    const waving = pose === 'wave';
+    const src = waving ? 'assets/assistant-bot-wave-laughing-512.png' : 'assets/assistant-bot-mascot.png';
+    return `<img class="assistant-bot-image${waving ? ' assistant-bot-wave-image' : ''}" src="${src}" alt="" aria-hidden="true" draggable="false" decoding="async">`;
   }
 
   function createWidget() {
@@ -31,7 +31,7 @@
     if (!el || !isReady()) return;
     el.classList.remove('hidden');
     const welcomeName = escapeHtml(firstName());
-    const launchWelcome = session.role === 'manager' ? `أهلًا يا ${welcomeName}! اسألني عن فريقك أو اطلب مني مساعدة.` : `أهلًا يا ${welcomeName}! اسألني عن حضورك أو إجازتك.`;
+    const launchWelcome = `أهلًا يا ${welcomeName}، نورت الموقع! جاهز أساعدك.`;
     el.innerHTML = `
       <section class="assistant-panel" id="assistantPanel" aria-label="${roleLabel()}" aria-hidden="true">
         <header class="assistant-head">
@@ -50,7 +50,7 @@
       </section>
       <button type="button" class="assistant-launch" id="assistantLaunch" aria-label="افتح Assistant — ${roleLabel()}، ترحيب ${welcomeName}" title="Assistant" aria-expanded="false">
         <span class="assistant-launch-greeting" id="assistantLaunchGreeting"><i class="fa-solid fa-sparkles" aria-hidden="true"></i><span>${launchWelcome}</span></span>
-        ${assistantBotImage('point')}
+        <span class="assistant-mascot-motion">${assistantBotImage('wave')}</span>
       </button>`;
 
     const greeting = el.querySelector('#assistantLaunchGreeting');
