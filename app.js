@@ -42,6 +42,24 @@ function isCompanyManagerEmployee(row) {
   return session?.role === 'manager' && (companyManagerEmployeeIds.includes(String(row?.id)) || companyManagerEmployeeIds.includes(String(row?.employee_id)) || companyManagerProfileIds.includes(String(row?.profile_id)));
 }
 function onlyCompanyStaff(rows) { return (rows || []).filter(row => !isCompanyManagerEmployee(row)); }
+// employees a mission can be assigned to (managers and mission delegates; no salaries) — from the mission_employee_options RPC
+let missionEmployeeOptionsCache = null, missionEmployeeOptionsFor = null;
+async function loadMissionEmployeeOptions(force = false) {
+  if (!force && missionEmployeeOptionsCache && missionEmployeeOptionsFor === session?.id) return missionEmployeeOptionsCache;
+  const r = await supabaseClient.rpc('mission_employee_options');
+  if (r.error) { console.warn('mission_employee_options failed', r.error); return []; }
+  missionEmployeeOptionsFor = session?.id;
+  missionEmployeeOptionsCache = (r.data || []).map(e => ({ id: e.id, dbId: e.id, name: e.full_name, code: e.employee_code, profileId: e.profile_id }));
+  return missionEmployeeOptionsCache;
+}
+async function employeeProfileId(employeeId) {
+  const o = (missionEmployeeOptionsFor === session?.id ? missionEmployeeOptionsCache || [] : []).find(e => String(e.id) === String(employeeId));
+  if (o?.profileId) return o.profileId;
+  const p = await supabaseClient.from('employees').select('profile_id').eq('id', employeeId).maybeSingle();
+  if (p.data?.profile_id) return p.data.profile_id;
+  if (session?.role !== 'manager' && canManageMissions()) return (await loadMissionEmployeeOptions()).find(e => String(e.id) === String(employeeId))?.profileId || null;
+  return null;
+}
 let currentPage = 'dashboard',
   charts = {};
 
@@ -189,7 +207,7 @@ function viewEmployeeProfile(dbId) {
 // Attendance module
 // ==========================================================
 function localDateKey(d=new Date()){const x=new Date(d);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;}
-function localDayRange(key){const [y,m,d]=String(key).split('-').map(Number),start=new Date(y,m-1,d,0,0,0,0),end=new Date(y,m-1,d+1,0,0,0,0);return {start,end};}
+function localDayRange(key){const r=cairoDayRange(new Date(String(key)+'T12:00:00Z'));return {start:new Date(r.start),end:new Date(r.end)};}
 async function getCompanyRules(){
   return {start:'09:00',end:'17:00',grace:30,hours:8,overtime:1.5,late:0,absence:0,workDays:[0,1,2,3,4]};
 }
@@ -265,6 +283,7 @@ async function loadMissionsLive() {
   if (session.role === 'employee') { let currentEmp = await getCurrentEmployee(true); data.currentEmployee=currentEmp; if (!currentEmp) { document.getElementById('missionsGrid')?.replaceChildren(); return } if(!canManageMissions()) q = q.eq('employee_id', currentEmp.id); }
   let { data: rows, error } = await q;
   if (error) { toast('تعذر تحميل المأموريات — شغّل migration المأموريات', 'error'); return }
+  if (session.role !== 'manager' && canManageMissions()) { const names = new Map((await loadMissionEmployeeOptions()).map(o => [String(o.id), o.name])); (rows || []).forEach(m => { if (!m.employees?.full_name && names.has(String(m.employee_id))) m.employees = { full_name: names.get(String(m.employee_id)) }; }); }
   window.__missionRows = rows || [];
   renderMissionCreateAction();
   let reports = {};
@@ -277,7 +296,8 @@ async function loadMissionsLive() {
     const report = reports[m.id], status = m.status === 'completed' ? 'مكتملة' : m.status === 'pending_approval' ? 'بانتظار اعتماد المدير' : m.status === 'in_progress' ? 'قيد التنفيذ' : 'مجدولة';
     const canCheck = session.role === 'employee' && String(m.employee_id)===String(data.currentEmployee?.id) && !report && m.status !== 'completed';
     const reportBtn = report && canManageMissions() ? `<button class="ghost-btn" onclick="openMissionReport('${m.id}')"><i class="fa-solid fa-image"></i> تفاصيل التنفيذ والصورة</button>` : '';
-    const approvalBtn = report && canManageMissions() && m.status === 'pending_approval' ? `<button class="primary-btn" onclick="approveMission('${m.id}')"><i class="fa-solid fa-circle-check"></i> اعتماد وتسجيل الحضور</button>` : '';
+    const ownMission = session.role !== 'manager' && String(m.employee_id) === String(data.currentEmployee?.id);
+    const approvalBtn = report && canManageMissions() && !ownMission && m.status === 'pending_approval' ? `<button class="primary-btn" onclick="approveMission('${m.id}')"><i class="fa-solid fa-circle-check"></i> اعتماد وتسجيل الحضور</button>` : '';
     const managerActions = canManageMissions() ? `<div style="display:flex;gap:8px;margin-top:16px"><button class="ghost-btn" onclick="openMissionModal('${m.id}')"><i class="fa-solid fa-pen"></i> تعديل</button><button class="ghost-btn danger" onclick="deleteMission('${m.id}')"><i class="fa-solid fa-trash"></i> حذف</button></div>` : '';
     return `<div class="card"><div class="card-head"><h3>${esc(m.title)}</h3><span class="badge ${esc(m.status==='completed'?'success':m.status==='in_progress'?'info':'warning')}">${status}</span></div><div class="muted"><i class="fa-solid fa-user"></i> ${esc(m.employees?.full_name||'—')} &nbsp; <i class="fa-solid fa-location-dot"></i> ${esc(m.destination||'—')}</div><p>${esc(m.purpose||'—')}</p><div class="muted"><i class="fa-regular fa-calendar"></i> ${m.start_date||'—'}${m.end_date?` — ${m.end_date}`:''}<br><i class="fa-solid fa-car"></i> ${esc(m.transportation||'—')}</div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><b>المصروفات: ${Number(m.expenses||0).toLocaleString('ar-EG-u-nu-latn')} ج.م</b>${canCheck?`<div style="margin-top:16px"><button class="primary-btn" onclick="openMissionCheckIn('${m.id}')"><i class="fa-solid fa-camera"></i> تسجيل حضور المأمورية</button></div>`:''}${reportBtn}${approvalBtn}${managerActions}</div>`;
   }).join('') || '<div class="empty">لا توجد مأموريات</div>'
@@ -672,21 +692,24 @@ async function notifyManagersAboutEmployeeAction(title,message,page='dashboard',
 async function openMissionModal(missionId=null) {
   let r=null;
   if(missionId){ const q=await supabaseClient.from('missions').select('*').eq('id',missionId).maybeSingle(); r=q.data; if(q.error||!r){toast('تعذر تحميل المأمورية للتعديل','error');return;} }
-  openModal(`<div class="modal-head"><h3>${missionId?'تعديل المأمورية':'إضافة مأمورية'}</h3><button class="close" onclick="closeModal()">×</button></div><div class="modal-body"><div class="form-grid"><div class="form-group full"><label>عنوان المأمورية</label><input id="mi-title" class="form-control" value="${esc(r?.title||'')}"></div><div class="form-group"><label>الموظف</label><select id="mi-emp" class="form-control">${data.employees.slice(0,100).map(e=>`<option value="${e.dbId||e.id}" ${r&&String(r.employee_id)===String(e.dbId||e.id)?'selected':''}>${esc(e.name)}</option>`).join('')}</select></div><div class="form-group"><label>الوجهة</label><input id="mi-dest" class="form-control" value="${esc(r?.destination||'')}"></div><div class="form-group full"><label>الغرض / المطلوب</label><input id="mi-purpose" class="form-control" value="${esc(r?.purpose||'')}"></div><div class="form-group"><label>من تاريخ</label><input id="mi-start" type="date" class="form-control ltr" value="${r?.start_date||''}"></div><div class="form-group"><label>إلى تاريخ</label><input id="mi-end" type="date" class="form-control ltr" value="${r?.end_date||''}"></div><div class="form-group"><label>وسيلة النقل</label><input id="mi-trans" class="form-control" value="${esc(r?.transportation||'')}"></div><div class="form-group"><label>الحالة</label><select id="mi-status" class="form-control"><option value="scheduled" ${esc(!r||r.status==='scheduled'?'selected':'')}>مجدولة</option><option value="in_progress" ${esc(r?.status==='in_progress'?'selected':'')}>قيد التنفيذ</option><option value="completed" ${esc(r?.status==='completed'?'selected':'')}>مكتملة</option></select></div><div class="form-group"><label>المصروفات</label><input id="mi-exp" type="number" class="form-control ltr" value="${r?.expenses||0}"></div><div class="form-group full"><div class="card" style="margin:0;background:var(--bg);box-shadow:none"><b>الموقع</b><p class="muted" style="margin:6px 0 0">لن يحدد المدير إحداثيات. عند الوصول، يرسل الموظف موقعه الحالي ووقت التسجيل مع السيلفي.</p></div></div></div></div><div class="modal-foot"><button class="primary-btn" onclick="saveMission(${missionId?`'${missionId}'`:'null'})">${missionId?'حفظ التعديل':'حفظ وإرسال للموظف'}</button><button class="ghost-btn" onclick="closeModal()">إلغاء</button></div>`)
+  const missionEmps=[...await loadMissionEmployeeOptions()];
+  if(r&&!missionEmps.some(e=>String(e.dbId)===String(r.employee_id))) missionEmps.unshift({id:r.employee_id,dbId:r.employee_id,name:(window.__missionRows||[]).find(x=>String(x.id)===String(r.id))?.employees?.full_name||'الموظف الحالي'});
+  if(!missionEmps.length){toast('لا يوجد موظفون متاحون لإسناد المأموريات','error');return;}
+  openModal(`<div class="modal-head"><h3>${missionId?'تعديل المأمورية':'إضافة مأمورية'}</h3><button class="close" onclick="closeModal()">×</button></div><div class="modal-body"><div class="form-grid"><div class="form-group full"><label>عنوان المأمورية</label><input id="mi-title" class="form-control" value="${esc(r?.title||'')}"></div><div class="form-group"><label>الموظف</label><select id="mi-emp" class="form-control">${missionEmps.map(e=>`<option value="${esc(e.dbId||e.id)}" ${r&&String(r.employee_id)===String(e.dbId||e.id)?'selected':''}>${esc(e.name)}</option>`).join('')}</select></div><div class="form-group"><label>الوجهة</label><input id="mi-dest" class="form-control" value="${esc(r?.destination||'')}"></div><div class="form-group full"><label>الغرض / المطلوب</label><input id="mi-purpose" class="form-control" value="${esc(r?.purpose||'')}"></div><div class="form-group"><label>من تاريخ</label><input id="mi-start" type="date" class="form-control ltr" value="${r?.start_date||''}"></div><div class="form-group"><label>إلى تاريخ</label><input id="mi-end" type="date" class="form-control ltr" value="${r?.end_date||''}"></div><div class="form-group"><label>وسيلة النقل</label><input id="mi-trans" class="form-control" value="${esc(r?.transportation||'')}"></div><div class="form-group"><label>الحالة</label><select id="mi-status" class="form-control"><option value="scheduled" ${esc(!r||r.status==='scheduled'?'selected':'')}>مجدولة</option><option value="in_progress" ${esc(r?.status==='in_progress'?'selected':'')}>قيد التنفيذ</option><option value="completed" ${esc(r?.status==='completed'?'selected':'')}>مكتملة</option></select></div><div class="form-group"><label>المصروفات</label><input id="mi-exp" type="number" class="form-control ltr" value="${r?.expenses||0}"></div><div class="form-group full"><div class="card" style="margin:0;background:var(--bg);box-shadow:none"><b>الموقع</b><p class="muted" style="margin:6px 0 0">لن يحدد المدير إحداثيات. عند الوصول، يرسل الموظف موقعه الحالي ووقت التسجيل مع السيلفي.</p></div></div></div></div><div class="modal-foot"><button class="primary-btn" onclick="saveMission(${missionId?`'${missionId}'`:'null'})">${missionId?'حفظ التعديل':'حفظ وإرسال للموظف'}</button><button class="ghost-btn" onclick="closeModal()">إلغاء</button></div>`)
 }
 async function notifyMissionEmployee(employeeId,title,message,targetId){
-  const p=await supabaseClient.from('employees').select('profile_id').eq('id',employeeId).maybeSingle();
-  if(p.data?.profile_id) await supabaseClient.from('notifications').insert({user_id:p.data.profile_id,title,message,target_page:'missions',target_id:targetId});
+  const profileId=await employeeProfileId(employeeId);
+  if(profileId) await supabaseClient.from('notifications').insert({user_id:profileId,title,message,target_page:'missions',target_id:targetId});
 }
 async function notifyEmployeeProfile(employeeId,title,message,targetPage,targetId){
 try{
-const p=await supabaseClient.from('employees').select('profile_id').eq('id',employeeId).maybeSingle();
-if(p.data?.profile_id) await supabaseClient.from('notifications').insert({user_id:p.data.profile_id,title,message,target_page:targetPage||null,target_id:targetId||null});
+const profileId=await employeeProfileId(employeeId);
+if(profileId) await supabaseClient.from('notifications').insert({user_id:profileId,title,message,target_page:targetPage||null,target_id:targetId||null});
 }catch(err){console.warn('notification failed',err)}
 }
 async function saveMission(missionId=null) {
   if(!canManageMissions()){toast('ليس لديك صلاحية إدارة المأموريات','error');return;}
-  const empQ=await supabaseClient.from('employees').select('id').eq('company_id',session.company_id).eq('id',document.getElementById('mi-emp').value).single(); const emp=empQ.data;
+  const empPick=document.getElementById('mi-emp').value; let emp=(await loadMissionEmployeeOptions()).find(e=>String(e.id)===String(empPick)); if(!emp&&missionId){const cur=(window.__missionRows||[]).find(x=>String(x.id)===String(missionId)); if(cur&&String(cur.employee_id)===String(empPick)) emp={id:empPick};}
   if(!emp?.id || companyManagerEmployeeIds.includes(String(emp.id))){toast('لا يمكن إسناد مأمورية إلى مدير الشركة','error');return;}
   const mission={company_id:session.company_id,employee_id:emp.id,title:document.getElementById('mi-title').value||'مأمورية جديدة',destination:document.getElementById('mi-dest').value||'—',purpose:document.getElementById('mi-purpose').value||'—',start_date:document.getElementById('mi-start').value||null,end_date:document.getElementById('mi-end').value||null,start_time:null,end_time:null,transportation:document.getElementById('mi-trans').value||'—',expenses:+document.getElementById('mi-exp').value||0,status:document.getElementById('mi-status').value};
   const result=missionId?await supabaseClient.from('missions').update(mission).eq('id',missionId).select('id').single():await supabaseClient.from('missions').insert(mission).select('id').single();
@@ -727,13 +750,6 @@ function captureMissionPhoto() {
   canvas.toBlob(blob => { window.__missionPhoto=new File([blob],`mission-${Date.now()}.jpg`,{type:'image/jpeg'}); preview.src=URL.createObjectURL(blob); preview.style.display='block'; stopMissionCamera(); const btn=document.getElementById('missionCheckBtn'); if(btn) btn.disabled=!window.__missionCoords; toast('تم التقاط الصورة، اضغط إرسال التسجيل'); },'image/jpeg',.88);
 }
 function stopMissionCamera() { if (window.__missionCameraStream) { window.__missionCameraStream.getTracks().forEach(t=>t.stop()); window.__missionCameraStream=null; } }
-async function ensureRegularAttendanceForMission(e,c,checkTime){
-  const d=new Date(checkTime), start=new Date(d); start.setHours(0,0,0,0); const end=new Date(start); end.setDate(end.getDate()+1);
-  const existing=await supabaseClient.from('attendance').select('id').eq('company_id',session.company_id).eq('employee_id',e.id).gte('check_in',start.toISOString()).lt('check_in',end.toISOString()).order('check_in',{ascending:true}).limit(1).maybeSingle();
-  const payload={company_id:session.company_id,employee_id:e.id,employee_profile_id:session.id,check_in:checkTime,latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy,status:'present'};
-  if(existing.data?.id) return supabaseClient.from('attendance').update({status:'present',latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy}).eq('id',existing.data.id);
-  return supabaseClient.from('attendance').insert(payload);
-}
 async function submitMissionCheckIn() {
   const m=window.__activeMission,file=window.__missionPhoto,c=window.__missionCoords,checkTime=new Date().toISOString(),checkTimeLabel=new Date(checkTime).toLocaleString('ar-EG-u-nu-latn');
   if(!m||!c||!file){toast('الموقع الحالي والسيلفي مطلوبان','error');return;}
@@ -753,12 +769,13 @@ async function approveMission(id){
   if(!canManageMissions())return;
   const r=await supabaseClient.from('mission_attendance').select('*').eq('mission_id',id).order('created_at',{ascending:false}).limit(1).maybeSingle();
   if(r.error||!r.data){toast('لا يوجد تنفيذ لاعتماده','error');return;}
-  const e=await supabaseClient.from('employees').select('id,profile_id').eq('id',r.data.employee_id).maybeSingle();
-  if(!e.data){toast('تعذر العثور على الموظف','error');return;}
+  if(session.role!=='manager'&&String(r.data.employee_id)===String(data.currentEmployee?.id)){toast('مأموريتك يعتمدها المدير','error');return;}
+  const e={data:{id:r.data.employee_id,profile_id:r.data.employee_profile_id||await employeeProfileId(r.data.employee_id)}};
+  if(!e.data.profile_id){toast('تعذر العثور على الموظف','error');return;}
   const checkTime=r.data.check_in,c={latitude:r.data.latitude,longitude:r.data.longitude,accuracy:r.data.accuracy};
   const approvalRules=await getCompanyRules(),officeApprovalStatus=attendanceStatusFor(checkTime,approvalRules);
-  const d=new Date(checkTime),start=new Date(d);start.setHours(0,0,0,0);const end=new Date(start);end.setDate(end.getDate()+1);
-  const exists=await supabaseClient.from('attendance').select('id,status,source,late_minutes_override').eq('company_id',session.company_id).eq('employee_id',e.data.id).gte('check_in',start.toISOString()).lt('check_in',end.toISOString()).limit(1).maybeSingle();
+  const dayRange=cairoDayRange(checkTime);
+  const exists=await supabaseClient.from('attendance').select('id,status,source,late_minutes_override').eq('company_id',session.company_id).eq('employee_id',e.data.id).gte('check_in',dayRange.start).lt('check_in',dayRange.end).limit(1).maybeSingle();
   const missionApprovalStatus=exists.data?.source==='mission'?(exists.data.status==='completed'?'completed':Number(exists.data.late_minutes_override||0)>0?'late':'present'):officeApprovalStatus;
   let result;
   if(exists.data?.id) result=await supabaseClient.from('attendance').update({status:missionApprovalStatus,latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy}).eq('id',exists.data.id);
@@ -839,8 +856,8 @@ async function completeCheckIn(){
     if(!locations.length){toast('لم يحدد المدير مواقع الشركة بعد','error');return;}
     const distances=locations.map(x=>({name:x.name,meters:geoDistance(Number(x.latitude),Number(x.longitude),coords.latitude,coords.longitude),radius:Number(x.radius)||200})),matched=distances.find(x=>x.meters<=x.radius);
     if(!matched){const nearest=distances.sort((a,b)=>a.meters-b.meters)[0];toast(`أنت خارج نطاق مواقع الشركة. أقرب موقع: ${Math.round(nearest.meters)} متر`,'error');return;}
-    const dayStart=new Date();dayStart.setHours(0,0,0,0);const dayEnd=new Date(dayStart);dayEnd.setDate(dayEnd.getDate()+1);
-    const existing=await supabaseClient.from('attendance').select('id,check_in').eq('company_id',session.company_id).eq('employee_id',e.id).gte('check_in',dayStart.toISOString()).lt('check_in',dayEnd.toISOString()).limit(1).maybeSingle();
+    const todayRange=cairoDayRange();
+    const existing=await supabaseClient.from('attendance').select('id,check_in').eq('company_id',session.company_id).eq('employee_id',e.id).gte('check_in',todayRange.start).lt('check_in',todayRange.end).limit(1).maybeSingle();
     if(existing.error){toast('تعذر التحقق من حضور اليوم: '+existing.error.message,'error');return;}
     if(existing.data){toast(`الحضور مسجل بالفعل اليوم الساعة ${new Date(existing.data.check_in).toLocaleTimeString('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit'})}`,'warning');return;}
     const now=new Date(),rules=await getCompanyRules(),status=attendanceStatusFor(now,rules),payload={company_id:session.company_id,employee_id:e.id,employee_profile_id:session.id,check_in:now.toISOString(),latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy,status},result=await supabaseClient.from('attendance').insert(payload);

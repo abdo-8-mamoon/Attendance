@@ -10,6 +10,13 @@ function pct(a, b) { return b > 0 ? Math.round((a / b) * 100) : 0; }
 /* date helpers — the company works on Cairo time, whatever the device's clock says */
 function cairoYMD(d = new Date()) { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d); }
 function addDays(ymd, n) { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+/* start/end (ISO) of the Cairo calendar day that contains `d` — for day-range queries on timestamptz columns */
+function cairoDayRange(d = new Date()) {
+  const ymd = cairoYMD(new Date(d)), at = (day) => { const [y, m, dd] = day.split('-').map(Number); const guess = Date.UTC(y, m - 1, dd);
+    const off = Math.round((new Date(new Date(guess).toLocaleString('en-US', { timeZone: TZ })) - new Date(new Date(guess).toLocaleString('en-US', { timeZone: 'UTC' }))) / 60000);
+    return new Date(guess - off * 60000).toISOString(); };
+  return { start: at(ymd), end: at(addDays(ymd, 1)) };
+}
 function monthStart(ymd = cairoYMD()) { return ymd.slice(0, 8) + '01'; }
 function monthEnd(ymd = cairoYMD()) { const d = new Date(ymd.slice(0, 8) + '01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1, 0); return d.toISOString().slice(0, 10); }
 function fmtDateAr(ymd, opts) { if (!ymd) return '—'; return new Intl.DateTimeFormat('ar-EG-u-nu-latn', opts || { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(ymd.slice(0, 10) + 'T12:00:00')); }
