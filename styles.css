@@ -644,3 +644,35 @@ html[dir="ltr"] body{font-family:'Cairo','Inter',system-ui,sans-serif}
   .assistant-launch-greeting::after{left:44px}
 }
 @media(prefers-reduced-motion:reduce){.assistant-launch .assistant-mascot-motion,.assistant-launch .assistant-bot-wave-image{animation:none!important}}
+
+/* ---------- Milo (assistant v2): language picker, voice, rich replies ---------- */
+.milo-lang-btn{font-weight:800;font-size:.86rem;letter-spacing:.3px}
+.milo-lang-pick .milo-lang-options{display:flex;gap:12px;margin-top:18px;width:100%;max-width:300px}
+.milo-lang-options button{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 10px;border:1px solid color-mix(in srgb,var(--brand-2) 22%,var(--line));border-radius:18px;background:var(--surface);color:var(--text);font:700 .95rem var(--font);cursor:pointer;transition:transform .18s var(--ease),box-shadow .18s var(--ease),border-color .18s}
+.milo-lang-options button span{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,var(--brand-soft),var(--purple-soft));color:var(--brand-2);font-size:1.05rem;font-weight:800}
+.milo-lang-options button:hover{transform:translateY(-2px);border-color:var(--brand-2);box-shadow:0 10px 24px rgba(58,51,160,.16)}
+.assistant-composer .milo-mic{background:var(--surface-2);color:var(--brand-2);border:1px solid color-mix(in srgb,var(--brand-2) 20%,var(--line));box-shadow:none;flex:none}
+.assistant-composer .milo-mic:hover{background:var(--brand-soft)}
+.assistant-composer .milo-mic.recording{background:linear-gradient(145deg,#ef4444,#dc2626);color:#fff;border-color:transparent;animation:miloPulse 1.3s ease-in-out infinite}
+.assistant-composer .milo-mic.working{background:var(--brand-soft);color:var(--brand-2)}
+.assistant-composer button:disabled{opacity:.55;cursor:not-allowed;transform:none!important}
+.milo-voice-bar{display:flex;align-items:center;gap:9px;margin:0 14px 6px;padding:8px 12px;border-radius:14px;background:color-mix(in srgb,#ef4444 9%,var(--surface));border:1px solid color-mix(in srgb,#ef4444 25%,var(--line));color:var(--text);font-size:.82rem;font-weight:600}
+.milo-voice-bar.hidden{display:none}
+.milo-voice-bar b{margin-inline-start:auto;font-variant-numeric:tabular-nums;direction:ltr}
+.milo-rec-dot{width:9px;height:9px;border-radius:50%;background:#ef4444;animation:miloBlink 1s steps(2,start) infinite}
+.milo-voice-cancel{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}
+.milo-voice-cancel:hover{background:var(--surface-2);color:var(--text)}
+.assistant-bubble p{margin:0 0 6px}.assistant-bubble p:last-child{margin-bottom:0}
+.assistant-bubble .milo-list{margin:4px 0 6px;padding-inline-start:18px}.assistant-bubble .milo-list li{margin:3px 0;line-height:1.65}
+.assistant-bubble b{font-weight:800}
+.assistant-message.from-user .assistant-bubble b{color:inherit}
+.assistant-panel[dir="ltr"] .assistant-bubble{border-radius:5px 17px 17px 17px}
+.assistant-panel[dir="ltr"] .assistant-message.from-user .assistant-bubble{border-radius:17px 5px 17px 17px}
+.assistant-suggestions.hidden{display:none}
+@keyframes miloPulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.45)}50%{box-shadow:0 0 0 8px rgba(239,68,68,0)}}
+@keyframes miloBlink{to{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.milo-mic.recording,.milo-rec-dot{animation:none!important}}
+.assistant-msg-avatar.milo-avatar{background:transparent;border:0;box-shadow:none;overflow:visible}
+.assistant-msg-avatar.milo-avatar img{width:34px;height:34px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(15,10,67,.18))}
+.milo-welcome-bot{background:transparent!important;width:78px!important;height:78px!important}
+.milo-welcome-bot .assistant-bot-image{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 8px 10px rgba(15,10,67,.2))}
