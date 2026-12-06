@@ -533,7 +533,9 @@ Deno.serve(async (req: Request) => {
   try { context = await buildContext(db, role, companyId, user.id, message); }
   catch (e) {
     if (String(e).includes("EMPLOYEE_PROFILE_UNAVAILABLE")) return jsonResponse(403, errorPayload("لا يوجد ملف موظف نشط مرتبط بحسابك."), origin);
-    return jsonResponse(503, errorPayload("تعذر تحميل البيانات المسموح بها الآن. جرّب مرة أخرى."), origin);
+    return jsonResponse(503, errorPayload(role === "manager"
+      ? "بيانات الشركة ما اتحمّلتش دلوقتي. جرّب تاني بعد شوية، ولو السؤال عن موظف اكتب اسمه أو كوده والفترة المطلوبة."
+      : "بيانات حسابك ما اتحمّلتش دلوقتي. جرّب تاني بعد شوية."), origin);
   }
 
   const system = [
@@ -640,5 +642,8 @@ Deno.serve(async (req: Request) => {
   const answer = typeof choice?.content === "string" && choice.content.trim()
     ? choice.content.trim().slice(0, 6000)
     : "مش قادر أجاوب على السؤال ده دلوقتي. جرّب صياغة أوضح.";
+  if (role === "manager" && /اعتذر|أعتذر|عذرًا|عذراً|آسف|لا أستطيع|لا يمكنني|ليس لدي صلاحية|ما عنديش صلاحية/i.test(answer)) {
+    return jsonResponse(200, { answer: "اكتب اسم الموظف أو كوده، وحدد التاريخ أو الشهر لو سؤالك عن فترة معينة، وأنا أراجع بيانات شركتك وأجاوبك." }, origin);
+  }
   return jsonResponse(200, { answer }, origin);
 });
