@@ -1,282 +1,130 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PIXEL LAB — Image Processing Studio</title>
-<meta name="description" content="PIXEL LAB is an interactive image processing studio: 19 classical digital image processing operations with live before/after preview and Python reference code for each one." />
-<meta name="theme-color" content="#070b18" />
-<link rel="manifest" href="manifest.json" />
-<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
-<link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
-<link rel="stylesheet" href="css/base.css" />
-<link rel="stylesheet" href="css/landing.css" />
-<link rel="stylesheet" href="css/app.css" />
+<meta charset="utf-8">
+<title>Milestones Group HR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#29235F">
+<meta name="description" content="Milestones Group HR">
+<link rel="icon" type="image/png" href="app-icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="app-icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Milestones HR">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+  // apply the saved / system theme before the first paint (no flash)
+  (function(){try{var t=localStorage.getItem('mgh_theme');if(!t||t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='dark'?'#0A0C1A':'#29235F'}catch(e){}})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="styles.css?v=2">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 </head>
 <body>
 
-<!-- ============================ LANDING ============================ -->
-<div class="landing" id="landing">
-  <canvas class="fx-canvas" id="fxCanvas" aria-hidden="true"></canvas>
-  <div class="aurora" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
+<!-- ============ LOGIN ============ -->
+<div class="login-wrap" id="loginScreen">
+  <section class="login-hero" id="loginHero">
+    <div class="hero-bg"></div><div class="hero-grid"></div>
+    <i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>
+    <i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i>
 
-  <header class="site-head">
-    <div class="brand">
-      <span class="brand-mark">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2" opacity=".55"/><rect x="3" y="13" width="8" height="8" rx="2" opacity=".55"/><rect x="13" y="13" width="8" height="8" rx="2" opacity=".85"/></svg>
-      </span>
-      <span class="brand-text">PIXEL<b>LAB</b></span>
-    </div>
-    <div class="head-actions">
-      <button class="btn btn-ghost btn-sm" id="installBtnLanding" hidden>Install App</button>
-      <button class="icon-btn" id="themeBtnLanding" aria-label="Toggle theme" title="Toggle theme">☾</button>
-    </div>
-  </header>
-
-  <main class="hero">
-    <div class="hero-left">
-      <span class="pill"><i class="dot"></i> University Image Processing Project</span>
-      <h1 class="hero-title"><span class="t1">PIXEL</span><span class="t2 grad">LAB</span></h1>
-      <p class="hero-sub">Explore the World of Digital Image Processing</p>
-      <p class="hero-desc">An Interactive Image Processing Studio — Learn, Experiment and Visualize the Core Algorithms of Digital Image Processing, Right in Your Browser.</p>
-      <div class="hero-cta">
-        <button class="btn btn-primary btn-lg" id="startBtn">
-          <span>START</span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <a class="btn btn-ghost btn-lg" href="#features">See what's inside</a>
-      </div>
-      <div class="team">
-        <span class="team-label">Developed by</span>
-        <ul class="team-list">
-          <li class="reveal" style="--i:0"><span>Abdelrahman Mamoon</span></li>
-          <li class="reveal" style="--i:1"><span>Abdelrahman Elhoshy</span></li>
-          <li class="reveal" style="--i:2"><span>Yousef Hamed</span></li>
-        </ul>
-      </div>
+    <div class="hero-brand">
+      <div class="hero-mark"><img src="logo-mark-light.png" alt="Milestones Group HR"></div>
+      <div class="hero-name">Milestones Group<b>HR</b></div>
     </div>
 
-    <div class="hero-right">
-      <div class="stage-card">
-        <div class="rgb-stage" aria-hidden="true">
-          <span class="channel ch-r"></span>
-          <span class="channel ch-g"></span>
-          <span class="channel ch-b"></span>
-          <span class="ch-label l-r">R</span>
-          <span class="ch-label l-g">G</span>
-          <span class="ch-label l-b">B</span>
-        </div>
-        <div class="pipeline" aria-hidden="true">
-          <div class="pipe-step"><span class="dot d1"></span>Grayscale</div>
-          <div class="pipe-arrow">→</div>
-          <div class="pipe-step"><span class="dot d2"></span>Gaussian</div>
-          <div class="pipe-arrow">→</div>
-          <div class="pipe-step"><span class="dot d3"></span>Otsu</div>
-        </div>
-        <div class="scan-lines" aria-hidden="true"></div>
-      </div>
-      <div class="hero-badges">
-        <span class="badge"><b>19</b> operations</span>
-        <span class="badge"><b>5</b> categories</span>
-        <span class="badge"><b>100%</b> in-browser</span>
-      </div>
-    </div>
-  </main>
+    <h1 class="hero-title">
+      <span class="w" style="--i:0">إدارة</span> <span class="w hl" style="--i:1">أذكى،</span><br>
+      <span class="w" style="--i:2">فريق</span> <span class="w hl" style="--i:3">أقوى</span>
+    </h1>
 
-  <section class="features" id="features">
-    <article class="feature">
-      <div class="f-icon">◧</div>
-      <h3>19 Real Algorithms</h3>
-      <p>Point operations, histograms, spatial filtering, morphology and advanced techniques, all implemented with the Canvas API and typed arrays.</p>
-    </article>
-    <article class="feature">
-      <div class="f-icon">⌘</div>
-      <h3>Python Reference Code</h3>
-      <p>Every operation ships with the matching OpenCV + NumPy implementation, generated with the parameters you are using.</p>
-    </article>
-    <article class="feature">
-      <div class="f-icon">⚡</div>
-      <h3>Instant Comparison</h3>
-      <p>Original and processed images side by side with a draggable before/after slider, zoom, undo and a full operation history.</p>
-    </article>
-    <article class="feature">
-      <div class="f-icon">🔒</div>
-      <h3>Private by Design</h3>
-      <p>Images are processed on your own device and never uploaded. No server, no account, installable as a PWA.</p>
-    </article>
+    <svg class="path-art" viewBox="0 0 560 240" aria-hidden="true">
+      <defs><linearGradient id="pathGrad" x1="0" x2="1"><stop offset="0" stop-color="#8f7cff"/><stop offset="1" stop-color="#BED73B"/></linearGradient></defs>
+      <path class="track" d="M12 208 C 70 200, 100 172, 140 172 S 215 182, 260 176 S 330 120, 380 110 S 470 40, 540 36"/>
+      <path class="draw" d="M12 208 C 70 200, 100 172, 140 172 S 215 182, 260 176 S 330 120, 380 110 S 470 40, 540 36"/>
+      <circle class="node" cx="140" cy="172" r="9"/><circle class="node" cx="260" cy="176" r="9"/><circle class="node" cx="380" cy="110" r="9"/><circle class="node" cx="12" cy="208" r="6"/>
+      <circle class="ring" cx="540" cy="36" r="14"/>
+      <g transform="translate(540 36)"><g class="flag"><line x1="0" y1="0" x2="0" y2="-40" stroke="#BED73B" stroke-width="3" stroke-linecap="round"/><path d="M0 -40 L30 -31 L0 -22Z" fill="#BED73B"/><circle r="5" fill="#fff"/></g></g>
+    </svg>
   </section>
 
-  <footer class="site-foot">
-    <span>PIXEL LAB — Image Processing Studio</span>
-    <span class="foot-dot">•</span>
-    <span>Abdelrahman Mamoon · Abdelrahman Elhoshy · Yousef Hamed</span>
-  </footer>
+  <section class="login-panel">
+    <button type="button" class="icon-btn login-theme" onclick="toggleTheme()" aria-label="الوضع الليلي"><i class="fa-solid fa-moon theme-ico"></i></button>
+    <form class="login-card" id="loginForm" autocomplete="on" novalidate>
+      <h2>تسجيل الدخول</h2>
+      <div class="login-error hidden" id="loginError" role="alert"></div>
+      <div class="form-group field">
+        <div class="input-icon"><input id="email" class="form-control ltr" type="email" inputmode="email" autocomplete="username" placeholder="البريد الإلكتروني" required><i class="fa-regular fa-envelope lead"></i></div>
+      </div>
+      <div class="form-group field">
+        <div class="input-icon password-wrap"><input id="password" class="form-control ltr" type="password" autocomplete="current-password" placeholder="كلمة المرور" required><i class="fa-solid fa-lock lead"></i><button type="button" id="togglePassword" aria-label="إظهار كلمة المرور"><i class="fa-regular fa-eye"></i></button></div>
+      </div>
+      <button class="primary-btn login-btn" id="loginSubmit" type="submit">دخول <i class="fa-solid fa-arrow-left"></i></button>
+      <button type="button" class="install-btn hidden" id="installBtn" onclick="installApp()"><i class="fa-solid fa-circle-down"></i> تثبيت التطبيق</button>
+    </form>
+  </section>
 </div>
 
-<!-- ============================== APP ============================== -->
-<div class="app" id="app" hidden>
-  <header class="topbar">
-    <button class="icon-btn only-mobile" id="menuBtn" aria-label="Open operations menu">☰</button>
-    <div class="brand small">
-      <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2" opacity=".55"/><rect x="3" y="13" width="8" height="8" rx="2" opacity=".55"/><rect x="13" y="13" width="8" height="8" rx="2" opacity=".85"/></svg></span>
-      <span class="brand-text">PIXEL<b>LAB</b></span>
+<!-- ============ APP ============ -->
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="side-brand"><img src="logo-mark-light.png" alt=""><div class="nm">Milestones Group<b>HR</b></div></div>
+    <nav id="nav"></nav>
+    <div class="sidebar-bottom">
+      <button type="button" class="install-btn hidden" id="installBtnSide" onclick="installApp()"><i class="fa-solid fa-circle-down"></i> تثبيت التطبيق</button>
+      <div class="nav-item" onclick="openPage('settings')"><i class="fa-solid fa-gear"></i><span>الإعدادات</span></div>
+      <div class="nav-item" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i><span>تسجيل الخروج</span></div>
     </div>
-    <div class="topbar-mid"><span class="file-chip" id="fileChip" hidden></span></div>
-    <div class="topbar-actions">
-      <button class="btn btn-sm btn-ghost" id="homeBtn" title="Back to the landing page">Home</button>
-      <button class="btn btn-sm btn-ghost" id="resetBtn">Reset</button>
-      <div class="menu-wrap">
-        <button class="btn btn-sm btn-ghost" id="downloadBtn" aria-haspopup="true" aria-expanded="false" title="Download the processed image">Download ▾</button>
-        <div class="menu" id="downloadMenu" hidden>
-          <button type="button" data-fmt="png">Download PNG <small>lossless</small></button>
-          <button type="button" data-fmt="jpg">Download JPG <small>smaller</small></button>
-        </div>
+  </aside>
+  <div class="side-backdrop" id="sideBackdrop" onclick="closeSidebar()"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="top-left">
+        <button class="icon-btn mobile-menu" onclick="toggleSidebar()" aria-label="القائمة"><i class="fa-solid fa-bars-staggered"></i></button>
+        <h2 class="top-title" id="topTitle"></h2>
       </div>
-      <button class="icon-btn" id="themeBtn" aria-label="Toggle theme" title="Toggle theme">☾</button>
-      <button class="btn btn-sm btn-primary" id="installBtn" title="Install PIXEL LAB" hidden>Install App</button>
-    </div>
-  </header>
-
-  <div class="app-grid">
-    <aside class="sidebar" id="sidebar">
-      <div class="side-head"><span>Operations</span><span class="count" id="opCount">19</span></div>
-      <nav class="op-nav" id="opNav"></nav>
-      <div class="side-foot">Images never leave your device.</div>
-    </aside>
-
-    <main class="stage">
-      <div class="stage-bar">
-        <div class="zoom-group">
-          <button class="icon-btn" id="zoomOut" aria-label="Zoom out">−</button>
-          <button class="btn btn-xs" id="zoomFit">Fit</button>
-          <button class="icon-btn" id="zoomIn" aria-label="Zoom in">+</button>
-          <span class="zoom-val" id="zoomVal">100%</span>
-          <button class="btn btn-xs" id="zoomReset">Reset zoom</button>
+      <div class="top-actions">
+        <button class="icon-btn" onclick="toggleTheme()" aria-label="الوضع الليلي"><i class="fa-solid fa-moon theme-ico"></i></button>
+        <button class="icon-btn" onclick="showNotifications()" aria-label="الإشعارات"><i class="fa-regular fa-bell"></i><span class="dot hidden" id="notifDot">0</span></button>
+        <div class="user-chip" onclick="openPage('profile')">
+          <div class="avatar" id="userAvatar">م</div>
+          <div class="who"><b id="userName"></b><small id="userRole"></small></div>
         </div>
-        <div class="stage-meta" id="stageMeta">No image loaded</div>
-        <div class="stage-actions">
-          <button class="btn btn-xs" id="replaceBtn" title="Load a different image">Replace image</button>
-          <button class="btn btn-xs" id="undoBtn" disabled>Undo</button>
-          <button class="btn btn-xs" id="resetOriginalBtn" disabled>Reset to original</button>
-        </div>
-      </div>
-
-      <div class="viewer" id="viewer">
-        <div class="dropzone" id="dropzone">
-          <div class="dz-inner">
-            <div class="dz-icon">⤒</div>
-            <h3>Drop an image here</h3>
-            <p>PNG, JPG or WEBP · processed locally, never uploaded</p>
-            <div class="dz-actions">
-              <button class="btn btn-primary" id="pickBtn">Choose file</button>
-              <button class="btn btn-ghost" id="cameraBtn">Use camera</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="board" id="board" hidden>
-          <div class="canvas-frame" id="canvasFrame">
-            <canvas id="cBefore"></canvas>
-            <canvas id="cAfter"></canvas>
-            <div class="ba-line" id="baLine"><span class="ba-knob">⇄</span></div>
-            <span class="tag tag-before">ORIGINAL</span>
-            <span class="tag tag-after">PROCESSED</span>
-          </div>
-        </div>
-
-        <div class="loader" id="loader" hidden><div class="spinner"></div><p id="loaderText">Processing…</p></div>
-      </div>
-
-      <div class="stage-foot">
-        <label class="switch"><input type="checkbox" id="compareToggle" checked /><span></span>Compare</label>
-        <input type="range" id="baSlider" class="ba-slider" min="0" max="100" value="50" aria-label="Before / after slider" />
-        <div class="history-chips" id="historyChips"></div>
-      </div>
-    </main>
-
-    <aside class="panel" id="panel">
-      <div class="panel-empty" id="panelEmpty">
-        <div class="pe-icon">◨</div>
-        <p>Pick an operation from the sidebar.</p>
-        <small>Each one has its own controls, an explanation and the matching Python code.</small>
-      </div>
-      <div class="panel-body" id="panelBody" hidden>
-        <div class="op-head">
-          <span class="op-num" id="opNum">01</span>
-          <div class="op-title-wrap"><h2 id="opName">—</h2><p id="opCat">—</p></div>
-          <button class="icon-btn close-panel only-mobile" id="closePanel" aria-label="Close">✕</button>
-        </div>
-        <p class="op-desc" id="opDesc"></p>
-        <div class="controls" id="controls"></div>
-        <div class="apply-row">
-          <label class="switch small"><input type="checkbox" id="fromOriginal" /><span></span>Start from original</label>
-          <button class="btn btn-primary" id="applyBtn">Apply</button>
-        </div>
-        <div class="note" id="note" hidden></div>
-        <div class="charts" id="charts" hidden></div>
-        <div class="edu">
-          <div class="edu-tabs" id="eduTabs">
-            <button type="button" data-tab="definition" class="active">Definition</button>
-            <button type="button" data-tab="how">How it works</button>
-            <button type="button" data-tab="formula">Formula</button>
-            <button type="button" data-tab="use">Practical use</button>
-          </div>
-          <div class="edu-body" id="eduBody"></div>
-          <button class="btn btn-code" id="showCodeBtn"><span class="code-brackets">&lt;/&gt;</span> SHOW PYTHON CODE</button>
-        </div>
-      </div>
-    </aside>
-  </div>
-  <div class="scrim" id="scrim"></div>
-</div>
-
-<!-- ============================ MODALS ============================ -->
-<div class="modal" id="codeModal" hidden>
-  <div class="modal-card code-card" role="dialog" aria-modal="true" aria-labelledby="codeTitle">
-    <header class="modal-head">
-      <div class="code-title">
-        <span class="lang-dot"></span>
-        <div><h3 id="codeTitle">Python</h3><small id="codeSub">OpenCV + NumPy reference implementation</small></div>
-      </div>
-      <div class="modal-tools">
-        <button class="btn btn-xs" id="copyCodeBtn">Copy</button>
-        <button class="btn btn-xs" id="downloadCodeBtn">Download .py</button>
-        <button class="icon-btn" id="collapseCodeBtn" aria-label="Collapse">✕</button>
       </div>
     </header>
-    <pre class="code-block"><code id="codeBody"></code></pre>
-    <footer class="modal-foot"><span class="pill tiny">Python 3</span><span id="codeParams" class="code-params"></span></footer>
+    <main class="content" id="content"></main>
   </div>
+
+  <nav class="bottom-nav" id="bottomNav" aria-label="التنقل السريع"></nav>
 </div>
 
-<div class="modal" id="cameraModal" hidden>
-  <div class="modal-card camera-card" role="dialog" aria-modal="true" aria-labelledby="camTitle">
-    <header class="modal-head">
-      <div><h3 id="camTitle">Camera capture</h3><small>Nothing is uploaded — the frame is captured in your browser.</small></div>
-      <button class="icon-btn" id="camClose" aria-label="Close">✕</button>
-    </header>
-    <div class="cam-stage"><video id="camVideo" playsinline muted></video></div>
-    <footer class="modal-foot">
-      <p class="cam-error" id="camError" hidden></p>
-      <div class="cam-actions">
-        <button class="btn btn-ghost" id="camCancel">Cancel</button>
-        <button class="btn btn-primary" id="camShoot" disabled>Capture</button>
-      </div>
-    </footer>
-  </div>
-</div>
+<!-- notifications drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop" onclick="closeNotifications()"></div>
+<aside class="drawer" id="notifDrawer" aria-label="الإشعارات"></aside>
 
-<input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/*" hidden />
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this)closeModal()"><div class="modal" id="modal"></div></div>
+<div class="toast-wrap" id="toastWrap"></div>
+<div class="assistant-root hidden" id="attendanceAssistantRoot"></div>
 
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-<script src="js/filters/core.js"></script>
-<script src="js/filters/point.js"></script>
-<script src="js/filters/histogram.js"></script>
-<script src="js/filters/spatial.js"></script>
-<script src="js/filters/morphology.js"></script>
-<script src="js/filters/advanced.js"></script>
-<script src="js/ops.js"></script>
-<script src="js/app.js"></script>
+<script src="js/theme.js"></script>
+<script src="js/ui.js?v=3"></script>
+<script src="js/shell.js"></script>
+<script src="js/notifications.js"></script>
+<script src="js/dashboard.js?v=14"></script>
+<script src="js/calendar.js?v=2"></script>
+<script src="js/analytics.js?v=2"></script>
+<script src="js/reports.js"></script>
+<script src="js/leaves.js?v=15"></script>
+<script src="js/profile.js"></script>
+<script src="js/login-fx.js"></script>
+<script src="js/assistant.js?v=9"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
