@@ -1,40 +1,21 @@
 {
-  "id": "./",
-  "name": "Milestones Group HR",
-  "short_name": "Milestones HR",
-  "description": "Milestones Group HR",
+  "name": "PIXEL LAB — Image Processing Studio",
+  "short_name": "PIXEL LAB",
+  "description": "An interactive image processing studio: 19 classical digital image processing operations with before/after comparison and Python reference code.",
+  "id": "/pixel-lab/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
   "orientation": "any",
-  "background_color": "#0F0C33",
-  "theme_color": "#29235F",
-  "lang": "ar",
-  "dir": "rtl",
+  "background_color": "#070b18",
+  "theme_color": "#070b18",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["education", "photo", "productivity"],
   "icons": [
-    {
-      "src": "app-icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "app-icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "app-icon-192-maskable.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "app-icon-512-maskable.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

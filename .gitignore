@@ -1,0 +1,6 @@
+e2e-out/
+node_modules/
+python/output/
+__pycache__/
+*.pyc
+.DS_Store

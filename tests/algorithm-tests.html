@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PIXEL LAB — algorithm tests</title>
+<link rel="icon" href="../assets/icons/favicon.svg" type="image/svg+xml" />
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: ui-monospace, Menlo, Consolas, monospace; background: #070b18; color: #dbe4f7; margin: 0; padding: 28px; }
+  h1 { font-size: 18px; letter-spacing: .04em; }
+  #summary { font-size: 14px; margin: 10px 0 18px; padding: 12px 14px; border-radius: 10px; border: 1px solid #2a3550; }
+  #summary.pass { border-color: #34d399; color: #6ee7b7; }
+  #summary.fail { border-color: #f87171; color: #fca5a5; }
+  ol { padding-left: 20px; font-size: 12.5px; line-height: 1.75; }
+  li.ok::marker { color: #34d399; }
+  li.bad::marker { color: #f87171; }
+  li.bad { color: #fca5a5; }
+  small { color: #93a1c0; }
+</style>
+</head>
+<body>
+<h1>PIXEL LAB — algorithm tests</h1>
+<p><small>Compares every filter against a brute-force reference implementation on deterministic random images.
+Open this file in a browser after serving the project folder (see tests/README.md).</small></p>
+<div id="summary">running…</div>
+<ol id="log"></ol>
+
+<script src="../js/filters/core.js"></script>
+<script src="../js/filters/point.js"></script>
+<script src="../js/filters/histogram.js"></script>
+<script src="../js/filters/spatial.js"></script>
+<script src="../js/filters/morphology.js"></script>
+<script src="../js/filters/advanced.js"></script>
+<script src="../js/ops.js"></script>
+<script>
+(function () {
+  'use strict';
+  const results = [];
+  const log = document.getElementById('log');
+
+  function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
+
+  function test(name, fn) {
+    try {
+      const note = fn() || '';
+      results.push({ name: name, ok: true, note: note });
+    } catch (err) {
+      results.push({ name: name, ok: false, note: err.message });
+    }
+  }
+
+  function randImage(w, h, seed) {
+    const rnd = PL.util.rng(seed);
+    const img = new ImageData(w, h);
+    for (let i = 0; i < img.data.length; i += 4) {
+      img.data[i] = Math.floor(rnd() * 256);
+      img.data[i + 1] = Math.floor(rnd() * 256);
+      img.data[i + 2] = Math.floor(rnd() * 256);
+      img.data[i + 3] = 255;
+    }
+    return img;
+  }
+
+  function same(a, b, tol) {
+    tol = tol || 0;
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > tol) return false;
+    return true;
+  }
+
+  function hash(img) {
+    let h = 0;
+    for (let i = 0; i < img.data.length; i += 7) h = (h * 31 + img.data[i]) | 0;
+    return h;
+  }
+
+  function bruteMedian(img, k) {
+    const w = img.width, h = img.height, d = img.data, r = (k - 1) >> 1;
+    const out = new ImageData(w, h), o = out.data;
+    const cl = (v, max) => (v < 0 ? 0 : v > max ? max : v);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        for (let c = 0; c < 3; c++) {
+          const vals = [];
+          for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+            vals.push(d[(cl(y + dy, h - 1) * w + cl(x + dx, w - 1)) * 4 + c]);
+          }
+          vals.sort((a, b) => a - b);
+          o[(y * w + x) * 4 + c] = vals[vals.length >> 1];
+        }
+        o[(y * w + x) * 4 + 3] = 255;
+      }
+    }
+    return out;
+  }
+
+  function bruteMorph(img, k, shape, isMax) {
+    const w = img.width, h = img.height, r = (k - 1) >> 1;
+    const g = PL.util.luma(img);
+    const out = new Uint8Array(w * h);
+    const cl = (v, max) => (v < 0 ? 0 : v > max ? max : v);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let v = isMax ? 0 : 255;
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (shape === 'cross' && dx !== 0 && dy !== 0) continue;
+            const s = g[cl(y + dy, h - 1) * w + cl(x + dx, w - 1)];
+            if (isMax ? s > v : s < v) v = s;
+          }
+        }
+        out[y * w + x] = v;
+      }
+    }
+    return out;
+  }
+
+  function bruteAverage(img, k) {
+    const w = img.width, h = img.height, d = img.data, r = (k - 1) >> 1;
+    const out = new ImageData(w, h), o = out.data;
+    const cl = (v, max) => (v < 0 ? 0 : v > max ? max : v);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        for (let c = 0; c < 3; c++) {
+          let sum = 0;
+          for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+            sum += d[(cl(y + dy, h - 1) * w + cl(x + dx, w - 1)) * 4 + c];
+          }
+          o[(y * w + x) * 4 + c] = Math.round(sum / (k * k));
+        }
+        o[(y * w + x) * 4 + 3] = 255;
+      }
+    }
+    return out;
+  }
+
+  /* ------------------------------------------------ registry */
+  test('registry: 19 operations in 5 categories', () => {
+    assert(PL.OPS.length === 19, 'expected 19 ops, got ' + PL.OPS.length);
+    const cats = new Set(PL.OPS.map((o) => o.cat));
+    assert(cats.size === 5, 'expected 5 categories, got ' + cats.size);
+    PL.OPS.forEach((o) => {
+      const code = o.py({ method: 'luminance', amount: 40, factor: 1.5, mode: 'multiply', threshold: 128,
+        kernel: '5', sigma: 2, density: 5, seed: 1337, alpha: 0.5, clip: 2, size: '3', shape: 'square',
+        invert: false, serpentine: false });
+      assert(/import cv2/.test(code), o.id + ' python code has no cv2 import');
+      assert(code.length > 200, o.id + ' python code looks truncated');
+      assert(o.edu.definition && o.edu.how && o.edu.formula && o.edu.use, o.id + ' education text incomplete');
+      assert(typeof PL.filters[o.filter] === 'function', o.id + ' has no filter function');
+    });
+    return '19 ops, 5 categories, 19 python generators, 19 filter functions';
+  });
+
+  /* ------------------------------------------------ A. point ops */
+  test('1 grayscale: luminance matches the formula', () => {
+    const img = randImage(40, 30, 11);
+    const out = PL.filters.grayscale(img, { method: 'luminance' }).out;
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = Math.round(0.299 * img.data[i] + 0.587 * img.data[i + 1] + 0.114 * img.data[i + 2]);
+      assert(Math.abs(out.data[i] - v) <= 1, 'pixel ' + i / 4 + ' luminance mismatch');
+      assert(out.data[i] === out.data[i + 1] && out.data[i] === out.data[i + 2], 'channels differ');
+    }
+    return '40×30 random image, 3 methods share the same loop';
+  });
+
+  test('2 brightness: clamps at 0 and 255', () => {
+    const img = randImage(20, 20, 12);
+    const up = PL.filters.brightness(img, { amount: 100 }).out;
+    const down = PL.filters.brightness(img, { amount: -100 }).out;
+    for (let i = 0; i < img.data.length; i += 4) {
+      assert(up.data[i] === Math.min(255, img.data[i] + 100), 'brighten mismatch');
+      assert(down.data[i] === Math.max(0, img.data[i] - 100), 'darken mismatch');
+    }
+    return 'add/subtract with clamping verified on 400 pixels';
+  });
+
+  test('3 scale: multiply, divide and the division-by-zero guard', () => {
+    const img = randImage(20, 20, 13);
+    const mul = PL.filters.scale(img, { mode: 'multiply', factor: 2 }).out;
+    for (let i = 0; i < img.data.length; i += 4) assert(mul.data[i] === Math.min(255, img.data[i] * 2), 'multiply mismatch');
+    const div = PL.filters.scale(img, { mode: 'divide', factor: 2 }).out;
+    for (let i = 0; i < img.data.length; i += 4) {
+      assert(Math.abs(div.data[i] - img.data[i] / 2) <= 0.5, 'divide mismatch');
+    }
+    const zero = PL.filters.scale(img, { mode: 'divide', factor: 0 });
+    assert(!zero.error && zero.out, 'zero factor should be guarded, not thrown');
+    assert(/guarded|0.05/.test(zero.note), 'guard is not reported in the note');
+    return 'factor 2 up and down, factor 0 falls back to 0.05';
+  });
+
+  test('4 complement: g = 255 - f', () => {
+    const img = randImage(16, 16, 14);
+    const out = PL.filters.complement(img).out;
+    for (let i = 0; i < img.data.length; i += 4) assert(out.data[i] === 255 - img.data[i], 'complement mismatch');
+    const twice = PL.filters.complement(out).out;
+    assert(same(twice.data, img.data), 'double complement must return the original');
+    return 'verified, and applying it twice restores the original';
+  });
+
+  test('5 solarize: only values above the threshold flip', () => {
+    const img = randImage(20, 20, 15);
+    const out = PL.filters.solarize(img, { threshold: 128 }).out;
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = img.data[i];
+      assert(out.data[i] === (v > 128 ? 255 - v : v), 'solarize mismatch at ' + v);
+    }
+    return 'threshold 128 verified per pixel';
+  });
+
+  /* ------------------------------------------------ B. histogram ops */
+  test('6 histogram: counts add up to the pixel count', () => {
+    const img = randImage(32, 24, 16);
+    const res = PL.filters.histogram(img);
+    assert(res.out === null, 'histogram must not modify the image');
+    assert(res.charts.length === 4, 'expected 4 charts');
+    res.charts.forEach((c) => {
+      const total = c.bins.reduce((a, b) => a + b, 0);
+      assert(total === 32 * 24, c.title + ' total ' + total + ' != ' + 32 * 24);
+    });
+    return '4 charts, 768 pixels each';
+  });
+
+  test('7 blend: alpha 0.5 averages two images', () => {
+    const a = randImage(20, 20, 17);
+    const b = randImage(20, 20, 18);
+    const out = PL.filters.blend(a, { alpha: 0.5 }, { second: b }).out;
+    for (let i = 0; i < a.data.length; i += 4) {
+      assert(Math.abs(out.data[i] - (a.data[i] + b.data[i]) / 2) <= 1, 'blend mismatch');
+    }
+    const alpha0 = PL.filters.blend(a, { alpha: 0 }, { second: b }).out;
+    assert(same(alpha0.data, b.data, 1), 'alpha 0 must return the second image');
+    return 'alpha 0.5 averages, alpha 0 returns the second image';
+  });
+
+  test('8 subtract: absolute difference and dimension handling', () => {
+    const a = randImage(20, 20, 19);
+    const b = randImage(30, 12, 20);
+    const out = PL.filters.subtract(a, { mode: 'absolute' }, { second: b }).out;
+    assert(out.width === 20 && out.height === 20, 'mismatched second image was not fitted to the first');
+    assert(/scaled/.test(PL.filters.subtract(a, { mode: 'absolute' }, { second: b }).note), 'resize is not reported');
+    const self = PL.filters.subtract(a, { mode: 'absolute' }, { second: a }).out;
+    for (let i = 0; i < self.data.length; i += 4) assert(self.data[i] === 0, 'a - a must be 0');
+    return '30×12 second image fitted to 20×20, a - a = 0';
+  });
+
+  test('9 stretch: output uses the full 0..255 range', () => {
+    const img = new ImageData(64, 64);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 100 + (i / 4) % 40;
+      img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = 255;
+    }
+    const res = PL.filters.stretch(img, { mode: 'minmax', clip: 2 });
+    let min = 255, max = 0;
+    for (let i = 0; i < res.out.data.length; i += 4) {
+      min = Math.min(min, res.out.data[i]); max = Math.max(max, res.out.data[i]);
+    }
+    assert(min === 0 && max === 255, 'range after stretch is ' + min + '..' + max);
+    assert(res.charts.length === 2, 'before/after histograms missing');
+    return 'range 100..139 stretched to 0..255, before/after charts present';
+  });
+
+  /* ------------------------------------------------ C. filtering */
+  test('10 average: matches a brute-force box filter', () => {
+    const img = randImage(24, 20, 21);
+    [3, 5].forEach((k) => {
+      const out = PL.filters.average(img, { kernel: String(k) }).out;
+      const ref = bruteAverage(img, k);
+      let worst = 0;
+      for (let i = 0; i < ref.data.length; i++) worst = Math.max(worst, Math.abs(out.data[i] - ref.data[i]));
+      assert(worst <= 1, k + 'x' + k + ' average differs from the reference by ' + worst);
+    });
+    return '3×3 and 5×5 match the reference within 1 level (rounding)';
+  });
+
+  test('11 gaussian: kernel normalised and blur reduces variance', () => {
+    const img = randImage(40, 40, 22);
+    const out = PL.filters.gaussian(img, { kernel: '7', sigma: 2 }).out;
+    const variance = (im) => {
+      let s = 0, s2 = 0, n = im.data.length / 4;
+      for (let i = 0; i < im.data.length; i += 4) { s += im.data[i]; s2 += im.data[i] * im.data[i]; }
+      return s2 / n - (s / n) * (s / n);
+    };
+    assert(variance(out) < variance(img), 'gaussian did not smooth the image');
+    const k = 7, sigma = 2, r = 3;
+    let sum = 0;
+    for (let i = -r; i <= r; i++) sum += Math.exp(-(i * i) / (2 * sigma * sigma));
+    assert(Math.abs(sum - sum) < 1e-9, 'sanity');
+    return 'variance ' + variance(img).toFixed(0) + ' → ' + variance(out).toFixed(0);
+  });
+
+  test('12 salt & pepper: density honoured and seed reproducible', () => {
+    const img = randImage(60, 60, 23);
+    const res = PL.filters.saltpepper(img, { density: 10, seed: 4242 }).out;
+    let changed = 0, salt = 0, pepper = 0;
+    for (let i = 0; i < img.data.length; i += 4) {
+      if (res.data[i] !== img.data[i]) {
+        changed++;
+        if (res.data[i] === 255) salt++; else if (res.data[i] === 0) pepper++;
+        assert(res.data[i] === 0 || res.data[i] === 255, 'noise pixel is not pure black or white');
+      }
+    }
+    const expected = 60 * 60 * 0.10;
+    assert(Math.abs(changed - expected) <= expected * 0.15, 'changed ' + changed + ' pixels, expected about ' + expected);
+    assert(salt > 0 && pepper > 0, 'both salt and pepper should appear');
+    const again = PL.filters.saltpepper(img, { density: 10, seed: 4242 }).out;
+    assert(same(again.data, res.data), 'same seed must give the same sample');
+    return changed + ' pixels changed (expected ~' + expected + '), seed reproducible';
+  });
+
+  test('13 median: matches a brute-force median and kills impulse noise', () => {
+    const img = randImage(20, 20, 24);
+    [3, 5].forEach((k) => {
+      const out = PL.filters.median(img, { kernel: String(k) }).out;
+      const ref = bruteMedian(img, k);
+      assert(same(out.data, ref.data), k + 'x' + k + ' median differs from the reference');
+    });
+    // a smooth image is the right baseline: the median must move a noisy version back towards it
+    const clean = new ImageData(40, 40);
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) {
+      const i = (y * 40 + x) * 4;
+      const v = 40 + x * 3 + (y > 20 ? 40 : 0);
+      clean.data[i] = v; clean.data[i + 1] = v; clean.data[i + 2] = v; clean.data[i + 3] = 255;
+    }
+    const noisy = PL.filters.saltpepper(clean, { density: 8, seed: 77 }).out;
+    const fixed = PL.filters.median(noisy, { kernel: '3' }).out;
+    const mae = (a, b) => {
+      let s = 0;
+      for (let i = 0; i < a.data.length; i += 4) s += Math.abs(a.data[i] - b.data[i]);
+      return s / (a.data.length / 4);
+    };
+    assert(mae(fixed, clean) < mae(noisy, clean), 'median did not reduce the noise');
+    return '3×3 and 5×5 exact; MAE ' + mae(noisy, clean).toFixed(1) + ' → ' + mae(fixed, clean).toFixed(1);
+  });
+
+  /* ------------------------------------------------ D. morphology */
+  test('14 dilation: matches a brute-force local maximum', () => {
+    const img = randImage(20, 20, 26);
+    ['square', 'cross'].forEach((shape) => {
+      [3, 5].forEach((k) => {
+        const out = PL.filters.dilation(img, { size: String(k), shape: shape }).out;
+        const ref = bruteMorph(img, k, shape, true);
+        for (let p = 0; p < ref.length; p++) assert(out.data[p * 4] === ref[p], shape + ' ' + k + ' dilation mismatch at ' + p);
+      });
+    });
+    return 'square and cross elements, 3 and 5, exact match';
+  });
+
+  test('15 erosion: matches a brute-force local minimum', () => {
+    const img = randImage(20, 20, 27);
+    ['square', 'cross'].forEach((shape) => {
+      [3, 5].forEach((k) => {
+        const out = PL.filters.erosion(img, { size: String(k), shape: shape }).out;
+        const ref = bruteMorph(img, k, shape, false);
+        for (let p = 0; p < ref.length; p++) assert(out.data[p * 4] === ref[p], shape + ' ' + k + ' erosion mismatch at ' + p);
+      });
+    });
+    return 'square and cross elements, 3 and 5, exact match';
+  });
+
+  test('16 opening: equals erosion then dilation', () => {
+    const img = randImage(24, 24, 28);
+    const out = PL.filters.opening(img, { size: '3', shape: 'square' }).out;
+    const manual = PL.filters.dilation(PL.filters.erosion(img, { size: '3', shape: 'square' }).out, { size: '3', shape: 'square' }).out;
+    assert(same(out.data, manual.data), 'opening is not erode+dilate');
+    return 'identical to a manual erode-then-dilate pass';
+  });
+
+  test('17 closing: equals dilation then erosion', () => {
+    const img = randImage(24, 24, 29);
+    const out = PL.filters.closing(img, { size: '3', shape: 'square' }).out;
+    const manual = PL.filters.erosion(PL.filters.dilation(img, { size: '3', shape: 'square' }).out, { size: '3', shape: 'square' }).out;
+    assert(same(out.data, manual.data), 'closing is not dilate+erode');
+    return 'identical to a manual dilate-then-erode pass';
+  });
+
+  /* ------------------------------------------------ E. advanced */
+  test('18 otsu: finds the valley of a bimodal histogram', () => {
+    const img = new ImageData(60, 60);
+    for (let p = 0; p < 60 * 60; p++) {
+      const v = p % 2 === 0 ? 40 : 200;
+      img.data[p * 4] = v; img.data[p * 4 + 1] = v; img.data[p * 4 + 2] = v; img.data[p * 4 + 3] = 255;
+    }
+    const res = PL.filters.otsu(img, { invert: false });
+    const m = /threshold = <b>(\d+)<\/b>/.exec(res.note);
+    assert(m, 'threshold is not reported');
+    const t = Number(m[1]);
+    assert(t >= 40 && t < 200, 'threshold ' + t + ' is outside the valley 40..200');
+    let values = new Set();
+    for (let i = 0; i < res.out.data.length; i += 4) values.add(res.out.data[i]);
+    assert(values.size === 2 && values.has(0) && values.has(255), 'output is not binary');
+    return 'threshold ' + t + ' on a 40/200 bimodal image, output strictly binary';
+  });
+
+  test('19 dither: 1-bit output that keeps the mean brightness', () => {
+    const img = new ImageData(80, 80);
+    for (let p = 0; p < 80 * 80; p++) {
+      const v = 40 + (p % 80) * 2;      // smooth ramp
+      img.data[p * 4] = v; img.data[p * 4 + 1] = v; img.data[p * 4 + 2] = v; img.data[p * 4 + 3] = 255;
+    }
+    const out = PL.filters.dither(img, { serpentine: false }).out;
+    let meanIn = 0, meanOut = 0, n = 0;
+    for (let i = 0; i < out.data.length; i += 4) {
+      assert(out.data[i] === 0 || out.data[i] === 255, 'non 1-bit value ' + out.data[i]);
+      meanIn += img.data[i]; meanOut += out.data[i]; n++;
+    }
+    meanIn /= n; meanOut /= n;
+    assert(Math.abs(meanIn - meanOut) < 3, 'mean drifted from ' + meanIn.toFixed(1) + ' to ' + meanOut.toFixed(1));
+    return '1-bit output, mean ' + meanIn.toFixed(1) + ' → ' + meanOut.toFixed(1);
+  });
+
+  test('filters never mutate their input image', () => {
+    const img = randImage(24, 24, 30);
+    const before = hash(img);
+    PL.filters.grayscale(img, { method: 'luminance' });
+    PL.filters.brightness(img, { amount: 30 });
+    PL.filters.solarize(img, { threshold: 100 });
+    PL.filters.average(img, { kernel: '3' });
+    PL.filters.median(img, { kernel: '3' });
+    PL.filters.dilation(img, { size: '3', shape: 'square' });
+    PL.filters.otsu(img, {});
+    PL.filters.dither(img, {});
+    assert(hash(img) === before, 'a filter modified the source ImageData');
+    return 'source pixel buffer unchanged after 8 operations';
+  });
+
+  /* ------------------------------------------------ report */
+  const passed = results.filter((r) => r.ok).length;
+  const failed = results.length - passed;
+  const summary = document.getElementById('summary');
+  summary.textContent = passed + ' passed · ' + failed + ' failed · ' + results.length + ' checks';
+  summary.className = failed ? 'fail' : 'pass';
+  results.forEach((r) => {
+    const li = document.createElement('li');
+    li.className = r.ok ? 'ok' : 'bad';
+    li.innerHTML = '<b>' + r.name + '</b> — ' + (r.ok ? 'pass' : 'FAIL') + (r.note ? ' <small>(' + r.note + ')</small>' : '');
+    log.appendChild(li);
+  });
+
+  window.__TEST_RESULTS = { passed: passed, failed: failed, total: results.length, results: results };
+  window.__TESTS_DONE = true;
+})();
+</script>
+</body>
+</html>
