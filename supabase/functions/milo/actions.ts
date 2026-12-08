@@ -80,7 +80,7 @@ export async function prepareProposal(ctx: Ctx, name: string, a: Record<string, 
     const needsEmployee = !["employee_create", "knowledge_save", "mission_approve", "mission_delete", "notify_employees"].includes(action) || (action === "notify_employees" && a.employee_id);
     if (needsEmployee) {
       const e = await employeeOf(ctx, a.employee_id);
-      if (!e) return { need: "Find the employee with find_employees first and pass their id." };
+      if (!e) return { need: "You need the employee's id: call find_employees with the name the user gave, then call this tool again (do not ask the user for an id)." };
       Object.assign(p, { employee_name: e.full_name, employee_code: e.employee_code });
     }
     if (["mission_approve", "mission_delete"].includes(action) || (action === "mission_save" && a.mission_id)) {
@@ -89,7 +89,13 @@ export async function prepareProposal(ctx: Ctx, name: string, a: Record<string, 
       if (action === "mission_approve" && m.status !== "pending_approval") return { need: `That mission's status is ${m.status}; only missions pending approval can be approved.` };
       Object.assign(p, { mission_title: m.title, employee_name: (m as any).employees?.full_name });
     }
-    if (action === "employee_create" && (!a.full_name || !a.email || !a.phone)) return { need: "To add an employee ask for the full name, email and phone." };
+    if (action === "employee_create") {
+      const missing = [!String(a.full_name || "").trim() && "full name", !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(a.email || "").trim()) && "a valid email", String(a.phone || "").replace(/\D/g, "").length < 7 && "phone number"].filter(Boolean);
+      if (missing.length) return { need: `Still missing: ${missing.join(", ")}. Ask ONLY for that, in one short question. Do not mention optional fields.` };
+      const dup = await ctx.db.from("employees").select("full_name,employee_code").eq("company_id", ctx.companyId).ilike("email", String(a.email).trim()).maybeSingle();
+      if (dup.data) return { need: `That email already belongs to ${dup.data.full_name} (${dup.data.employee_code}). Tell the manager and ask for another email.` };
+      p.email = String(a.email).trim().toLowerCase();
+    }
     if (action === "payroll_upsert" && !validMonth(a.month)) return { need: "Ask which month (YYYY-MM)." };
     if (action === "payroll_upsert" && Number(a.deductions) > 0 && !String(a.deductions_reason || "").trim()) return { need: "Ask for the reason of the deduction." };
     if (action === "absence_decision" && (!validDate(a.absence_date) || a.deduction_days === undefined)) return { need: "Ask for the absence date and number of deduction days." };
@@ -112,7 +118,7 @@ export async function prepareProposal(ctx: Ctx, name: string, a: Record<string, 
 type Result = { status: number; payload: Json };
 const ok = (answer: string, extra: Json = {}): Result => ({ status: 200, payload: { answer, ...extra } });
 const fail = (status: number, error: string): Result => ({ status, payload: { error } });
-const nonNeg = (v: unknown, label: string) => { const n = Number(v); if (!Number.isFinite(n) || n < 0) throw new Error(`${label}: invalid number`); return n; };
+const nonNeg = (v: unknown, label: string) => { const n = Number(String(v ?? 0).replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[,\s٬]/g, "")); if (!Number.isFinite(n) || n < 0) throw new Error(`${label}: invalid number`); return n; };
 const fnUrl = (slug: string) => `${Deno.env.get("SUPABASE_URL")}/functions/v1/${slug}`;
 const anonKey = () => Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
 async function callFunction(ctx: Ctx, slug: string, body: Json) {

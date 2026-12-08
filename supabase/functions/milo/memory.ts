@@ -1,7 +1,7 @@
 // Conversation memory, stored per user in public.assistant_conversations (RLS: own row only).
 import { Ctx, Lang } from "./shared.ts";
 
-export type Msg = { role: "user" | "assistant"; content: string; at: string };
+export type Msg = { role: "user" | "assistant"; content: string; at: string; note?: string };
 export type Memory = { messages: Msg[]; summary: string; language: Lang | null };
 
 const KEEP = 40;          // messages kept verbatim

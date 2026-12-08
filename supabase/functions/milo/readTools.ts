@@ -183,7 +183,11 @@ export async function runReadTool(ctx: Ctx, name: string, args: any): Promise<un
       }
       const isWorkday = [0, 1, 2, 3, 4].includes(weekdayOf(date));
       const dayOver = date < cairoToday() || (date === cairoToday() && cairoMinutes(new Date()) >= 17 * 60);
-      return { date, is_workday: isWorkday, workday_finished: dayOver, note: isWorkday && !dayOver ? "Day not finished: 'not_checked_in' are not yet absences." : undefined, active_staff: active.length, counts: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.length])), ...out };
+      const pendingKey = !isWorkday ? "not_checked_in_day_off" : dayOver ? "absent" : "not_checked_in_yet";
+      out[pendingKey] = out.not_checked_in; delete out.not_checked_in;
+      return { date, now: cairoHM(new Date()), is_workday: isWorkday, workday_finished: dayOver,
+        note: !isWorkday ? "Weekly day off — nobody is expected." : dayOver ? "Workday finished: people who did not check in (and are not on leave/mission) are absent." : "Workday NOT finished yet: people who have not checked in are NOT absent — say 'لسه ما سجّلوش حضور', never call them absent.",
+        active_staff: active.length, counts: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.length])), ...out };
     }
     case "get_attendance": {
       const { from, to } = range(args, 92), r = dayRange(from, to);

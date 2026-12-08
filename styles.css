@@ -672,7 +672,80 @@ html[dir="ltr"] body{font-family:'Cairo','Inter',system-ui,sans-serif}
 @keyframes miloPulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.45)}50%{box-shadow:0 0 0 8px rgba(239,68,68,0)}}
 @keyframes miloBlink{to{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.milo-mic.recording,.milo-rec-dot{animation:none!important}}
-.assistant-msg-avatar.milo-avatar{background:transparent;border:0;box-shadow:none;overflow:visible}
-.assistant-msg-avatar.milo-avatar img{width:34px;height:34px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(15,10,67,.18))}
-.milo-welcome-bot{background:transparent!important;width:78px!important;height:78px!important}
-.milo-welcome-bot .assistant-bot-image{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 8px 10px rgba(15,10,67,.2))}
+
+/* ---------- Milo character: launcher, standing figure, moods, motion ---------- */
+.assistant-root{--milo-panel-w:min(440px,calc(100vw - 32px));--milo-spring:cubic-bezier(.16,1,.3,1);--milo-ease:cubic-bezier(.45,0,.55,1);z-index:100}
+.milo-launch{position:relative;display:block;width:96px;height:124px;padding:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .28s,transform .4s var(--milo-spring),visibility .28s}
+.milo-launch:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:22px}
+.milo-launch:active .mai-fig{transform:scale(.96)}
+.assistant-root.milo-ready .milo-launch{animation:miloRise .9s var(--milo-spring) both}
+.assistant-root.milo-open .milo-launch{opacity:0;visibility:hidden;transform:translateY(16px) scale(.88);pointer-events:none;animation:none}
+/* figure */
+.mai-fig-wrap{position:relative;display:block;width:100%;height:100%}
+.mai-float{position:absolute;inset:0 0 9px 0;animation:maiFloat 4.8s var(--milo-ease) infinite}
+.mai-sway{display:block;width:100%;height:100%;transform-origin:50% 100%;animation:maiSway 7.2s var(--milo-ease) infinite}
+.mai-fig{display:block;width:100%;height:100%;transform-origin:50% 100%;transition:transform .2s}
+.mai-fig-breathe{position:relative;display:block;width:100%;height:100%;transform-origin:50% 100%;animation:maiBreathe 3.6s var(--milo-ease) infinite}
+.mai-fig-breathe img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;opacity:0;transform:translateY(3px) scale(.985);transition:opacity .42s var(--milo-ease),transform .42s var(--milo-ease);user-select:none;filter:drop-shadow(0 6px 8px rgba(18,14,70,.16))}
+.mai-fig-breathe img.mai-on{opacity:1;transform:none}
+.mai-shadow{position:absolute;left:20%;right:20%;bottom:1px;height:10px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(22,18,86,.3),rgba(22,18,86,0) 70%);animation:maiShadow 4.8s var(--milo-ease) infinite}
+.mai-fig-wrap.g-hop .mai-fig{animation:maiHop 1s var(--milo-spring)}
+.mai-fig-wrap.g-sink .mai-fig{animation:maiSink 1.05s var(--milo-ease)}
+.mai-fig-wrap.g-nod .mai-fig{animation:maiNod .9s var(--milo-ease)}
+.mai-fig-wrap.is-pondering .mai-sway{animation:maiPonder 2.6s var(--milo-ease) infinite}
+/* standing figure beside the open chat (wide screens only) */
+.mai-stand{position:absolute;bottom:0;inset-inline-end:calc(var(--milo-panel-w) + 6px);width:178px!important;height:230px!important;display:none;pointer-events:none;opacity:0;transform:translateX(-26px);transition:opacity .45s var(--milo-ease),transform .6s var(--milo-spring)}
+@media(min-width:900px) and (min-height:560px){.mai-stand{display:block}.assistant-root.milo-open .mai-stand{opacity:1;transform:none}}
+/* panel */
+.assistant-root .milo-panel{bottom:0;width:var(--milo-panel-w);height:min(690px,calc(100dvh - 48px));min-height:min(430px,calc(100dvh - 48px));transform:translateY(18px) scale(.965);transform-origin:bottom left;transition:opacity .26s,visibility .26s,transform .5s var(--milo-spring)}
+.assistant-root .milo-panel.open{transform:none}
+.milo-panel.open .milo-head,.milo-panel.open .assistant-composer{animation:miloFade .5s .08s both}
+.milo-head{position:relative;z-index:10;overflow:visible!important;min-height:76px}
+.milo-head-text{display:flex;flex-direction:column;min-width:0;gap:2px;color:#fff}
+.milo-head-name{display:flex;align-items:center;gap:8px}.milo-head-name b{font-size:1.12rem;letter-spacing:.2px}
+.milo-ai-tag{padding:1px 7px;border-radius:7px;background:#d5f15b;color:#1d1a52;font-size:.66rem;font-weight:800;letter-spacing:.6px;line-height:1.6}
+.milo-head-text small{color:rgba(255,255,255,.76);font-size:.74rem}
+.milo-status{display:inline-flex;align-items:center;gap:6px;margin-top:2px;color:rgba(255,255,255,.9);font-size:.72rem;font-weight:600}
+.milo-status-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.22)}
+.milo-status[data-state="typing"] .milo-status-dot,.milo-status[data-state="listening"] .milo-status-dot{background:#d5f15b;box-shadow:0 0 0 3px rgba(213,241,91,.25);animation:miloBlinkSoft 1s ease-in-out infinite}
+.milo-close{background:rgba(255,255,255,.2)!important}
+/* teaser */
+.milo-teaser{position:absolute;bottom:132px;inset-inline-end:0;box-sizing:border-box;width:min(272px,calc(100vw - 28px));display:flex;align-items:flex-start;gap:8px;padding:11px 12px 11px 14px;border:1px solid color-mix(in srgb,var(--brand-2) 22%,var(--line));border-radius:18px 18px 18px 6px;background:var(--surface);color:var(--text);box-shadow:0 14px 34px rgba(20,17,75,.2);font-size:.82rem;font-weight:700;line-height:1.6;transition:opacity .3s,transform .35s var(--milo-spring),visibility .3s;animation:miloFade .6s .9s both}
+.milo-teaser span{flex:1}
+.milo-teaser.is-hidden,.assistant-root.milo-open .milo-teaser{opacity:0;visibility:hidden;transform:translateY(8px) scale(.96);pointer-events:none;animation:none}
+.milo-teaser-close{flex:none;width:24px;height:24px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.milo-teaser-close:hover{background:var(--surface-2);color:var(--text)}
+/* messages slide in from their side, typing dots in brand colour */
+.milo-panel .assistant-message.from-assistant{animation:miloInStart .38s var(--milo-spring) both}
+.milo-panel .assistant-message.from-user{animation:miloInEnd .38s var(--milo-spring) both}
+.milo-panel .assistant-typing span{background:var(--brand-2)}
+.milo-panel .assistant-typing small{margin-inline-start:6px;font-size:.74rem;color:var(--muted)}
+.milo-panel .assistant-head-btn:active,.milo-panel .assistant-composer button:active,.milo-panel .assistant-suggestion:active{transform:scale(.94)}
+/* phones: full-screen chat, character only on the launcher */
+@media(max-width:700px){
+  .milo-launch{width:72px;height:94px}
+  .milo-teaser{bottom:100px}
+  .assistant-root .milo-panel{position:fixed;inset:0;width:100vw;height:100dvh;min-height:0;max-height:none;border:0;border-radius:0;transform:translateY(24px)}
+  .assistant-root .milo-panel.open{transform:none}
+  .milo-head{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+  .milo-panel .assistant-footnote{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+}
+@keyframes maiFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes maiSway{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
+@keyframes maiBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.006,1.014)}}
+@keyframes maiShadow{0%,100%{transform:scaleX(1);opacity:.9}50%{transform:scaleX(.84);opacity:.6}}
+@keyframes maiHop{0%{transform:none}18%{transform:scale(1.04,.94)}42%{transform:translateY(-16px) scale(.97,1.04)}66%{transform:translateY(0) scale(1.03,.97)}82%{transform:scale(.99,1.01)}100%{transform:none}}
+@keyframes maiSink{0%{transform:none}35%{transform:translateY(5px) scale(1.02,.96) rotate(-1.5deg)}70%{transform:translateY(3px) scale(1.01,.98)}100%{transform:none}}
+@keyframes maiNod{0%,100%{transform:none}30%{transform:rotate(-3deg) translateY(1px)}62%{transform:rotate(2deg)}}
+@keyframes maiPonder{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg) translateY(-2px)}}
+@keyframes miloRise{0%{opacity:0;transform:translateY(40px) scale(.8)}100%{opacity:1;transform:none}}
+@keyframes miloFade{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
+@keyframes miloInStart{0%{opacity:0;transform:translateX(14px)}100%{opacity:1;transform:none}}
+@keyframes miloInEnd{0%{opacity:0;transform:translateX(-14px)}100%{opacity:1;transform:none}}
+[dir="ltr"] .assistant-message.from-assistant{animation-name:miloInEnd}[dir="ltr"] .assistant-message.from-user{animation-name:miloInStart}
+@keyframes miloBlinkSoft{0%,100%{opacity:1}50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.mai-float,.mai-sway,.mai-fig-breathe,.mai-shadow,.mai-fig,.milo-launch,.milo-teaser,.milo-panel .assistant-message,.milo-status-dot{animation:none!important}.mai-fig-breathe img,.mai-stand,.milo-panel{transition-duration:.01ms!important}}
+.milo-edit-hint{margin:10px 2px 6px;color:var(--muted);font-size:.74rem;font-weight:700}
+.milo-panel .assistant-action-fields select{width:100%;min-height:38px;padding:6px 10px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--text);font:inherit;font-size:.82rem}
+.milo-check{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-size:.8rem;cursor:pointer}
+.milo-check input{width:17px;height:17px;accent-color:var(--brand-2)}

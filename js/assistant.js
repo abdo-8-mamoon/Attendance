@@ -1,6 +1,11 @@
 /* Milo — the Milestones HR assistant (chat UI). The "milo" Edge Function is the authority for data access and actions. */
 (() => {
   const endpoint = () => `${SUPABASE_URL}/functions/v1/milo`;
+  const MILO_PATH = 'assets/milo/';   // folder with body-<mood>.webp (must end with "/")
+  const MOODS = ['thumbsup', 'wave', 'celebrate', 'report', 'amazed', 'confused', 'sad'];
+  const REST = 'thumbsup';
+  const GESTURE = { wave: 'hop', celebrate: 'hop', amazed: 'hop', sad: 'sink', thumbsup: 'nod', confused: 'nod', report: 'nod' };
+  const mood = { current: REST, token: 0, back: null, waves: 0, waveTimer: null };
   const LS_LANG = 'milo_lang';
   const MAX_RECORD_SECONDS = 90;
   let lang = null;            // 'ar' | 'en' — chosen once, remembered
@@ -19,7 +24,8 @@
       welcome_desc_e: 'اسألني عن حضورك، إجازاتك ورصيدك، مرتبك وخصوماتك، أو قدّم طلب إجازة — كتابة أو بصوتك.',
       sugg_m: ['مين اتأخر النهارده؟', 'إيه طلبات الإجازة المعلّقة؟', 'ملخص المرتبات الشهر ده', 'مين في مأمورية دلوقتي؟'],
       sugg_e: ['اتأخرت كام مرة الشهر ده؟', 'رصيد إجازاتي كام؟', 'ليه اتخصم من مرتبي؟', 'عاوز أطلب إجازة'],
-      launch: (n) => `أهلًا يا ${n}! أنا Milo، اسألني أي حاجة.`, ready: 'جاهز', pickTitle: 'تحب نتكلم بأنهي لغة؟', pickSub: 'Which language do you prefer?',
+      launch_m: (n) => `أهلًا يا ${n}، أنا Milo. اسألني عن الحضور والإجازات والمرتبات، أو اطلب مني أنفّذ إجراء.`, launch_e: (n) => `أهلًا يا ${n}، أنا Milo. اسألني عن حضورك وإجازاتك ومرتبك.`,
+      online: 'متصل الآن', typing: 'Milo بيكتب…', listening: 'Milo بيسمعك…', teaserClose: 'إخفاء', ready: 'جاهز', pickTitle: 'تحب نتكلم بأنهي لغة؟', pickSub: 'Which language do you prefer?',
       confirmDone: 'تم التنفيذ بنجاح.', cancelled: 'اتلغى، ومفيش أي حاجة اتغيرت.', saving: 'جارٍ التنفيذ…', confirm: 'تأكيد', confirmDanger: 'تأكيد الحذف', cancelBtn: 'إلغاء',
       noMic: 'المتصفح ده مش بيدعم التسجيل الصوتي. جرّب Chrome أو Safari حديث.', micDenied: 'لازم تسمح باستخدام المايك من إعدادات المتصفح.', tooShort: 'التسجيل قصير، اتكلم شوية أطول.',
       voiceFallback: 'التحويل الصوتي مش متاح دلوقتي، هستخدم التعرّف من المتصفح. دوس على المايك تاني.', netError: 'فيه مشكلة في الاتصال، جرّب تاني.', sessionEnded: 'سجّل الدخول تاني.',
@@ -36,7 +42,8 @@
       welcome_desc_e: 'Ask about your attendance, leave balance, salary and deductions, or request leave — by text or voice.',
       sugg_m: ['Who was late today?', 'Pending leave requests?', 'Payroll summary this month', 'Who is on a mission now?'],
       sugg_e: ['How many times was I late this month?', "What's my leave balance?", 'Why was my salary deducted?', 'I want to request leave'],
-      launch: (n) => `Hi ${n}! I'm Milo — ask me anything.`, ready: 'Online', pickTitle: 'Which language do you prefer?', pickSub: 'تحب نتكلم بأنهي لغة؟',
+      launch_m: (n) => `Hi ${n}, I'm Milo. Ask me about attendance, leave and payroll — or ask me to take an action.`, launch_e: (n) => `Hi ${n}, I'm Milo. Ask me about your attendance, leave and salary.`,
+      online: 'Online', typing: 'Milo is typing…', listening: 'Milo is listening…', teaserClose: 'Hide', ready: 'Online', pickTitle: 'Which language do you prefer?', pickSub: 'تحب نتكلم بأنهي لغة؟',
       confirmDone: 'Done.', cancelled: 'Cancelled — nothing was changed.', saving: 'Working…', confirm: 'Confirm', confirmDanger: 'Confirm delete', cancelBtn: 'Cancel',
       noMic: "This browser can't record audio. Try a recent Chrome or Safari.", micDenied: 'Please allow microphone access in your browser settings.', tooShort: 'Too short — please speak a little longer.',
       voiceFallback: "Voice transcription isn't available right now; switching to the browser's recognizer. Tap the mic again.", netError: 'Connection problem, please try again.', sessionEnded: 'Please sign in again.',
@@ -93,10 +100,9 @@
     return json;
   }
 
-  function botImage(pose = 'mascot') {
-    const wave = pose === 'wave';
-    return `<img class="assistant-bot-image${wave ? ' assistant-bot-wave-image' : ''}" src="${wave ? 'assets/assistant-bot-wave-laughing-512.png' : 'assets/assistant-bot-mascot.png'}" alt="" aria-hidden="true" draggable="false" decoding="async">`;
-  }
+
+  const moodSrc = (m) => `${MILO_PATH}body-${MOODS.includes(m) ? m : REST}.webp`;
+  const figureHtml = (id, extra = '') => `<span class="mai-fig-wrap ${extra}" id="${id}" data-mood="${REST}" aria-hidden="true"><span class="mai-float"><span class="mai-sway"><span class="mai-fig"><span class="mai-fig-breathe"><img class="mai-on" src="${moodSrc(REST)}" alt="" draggable="false"><img alt="" draggable="false"></span></span></span></span><span class="mai-shadow"></span></span>`;
 
   function createWidget() {
     const el = root();
@@ -105,16 +111,19 @@
     const L = lang || storedLang() || 'ar';
     const S = T[L];
     el.innerHTML = `
-      <section class="assistant-panel" id="assistantPanel" dir="${S.dir}" lang="${L}" aria-label="Milo" aria-hidden="true">
-        <header class="assistant-head">
-          <div class="assistant-brand"><span class="assistant-mark assistant-mark-bot">${botImage()}</span><div><b>Milo</b><small>${isManager() ? S.role_manager : S.role_employee} • Milestones HR</small></div></div>
+      ${figureHtml('miloStand', 'mai-stand')}
+      <section class="assistant-panel milo-panel" id="assistantPanel" dir="${S.dir}" lang="${L}" aria-label="Milo" aria-hidden="true">
+        <header class="assistant-head milo-head">
+          <div class="milo-head-text"><div class="milo-head-name"><b>Milo</b><span class="milo-ai-tag">AI</span></div>
+            <small>${isManager() ? S.role_manager : S.role_employee} • Milestones HR</small>
+            <span class="milo-status" id="miloStatus"><span class="milo-status-dot"></span><span id="miloStatusText">${S.online}</span></span></div>
           <div class="assistant-head-actions">
             <button type="button" class="assistant-head-btn milo-lang-btn" id="miloLang" title="${S.switchLang}" aria-label="${S.switchLang}">${L === 'ar' ? 'EN' : 'ع'}</button>
             <button type="button" class="assistant-head-btn" id="assistantNew" title="${S.newChat}" aria-label="${S.newChat}"><i class="fa-solid fa-pen-to-square"></i></button>
-            <button type="button" class="assistant-head-btn" id="assistantClose" title="${S.close}" aria-label="${S.close}"><i class="fa-solid fa-minus"></i></button>
+            <button type="button" class="assistant-head-btn milo-close" id="assistantClose" title="${S.close}" aria-label="${S.close}"><i class="fa-solid fa-xmark"></i></button>
           </div>
         </header>
-        <div class="assistant-trust"><i class="fa-solid fa-shield-halved"></i><span>${S.trust}</span><span class="assistant-live-dot"></span></div>
+        <div class="assistant-trust"><i class="fa-solid fa-shield-halved"></i><span>${S.trust}</span></div>
         <div class="assistant-messages" id="assistantMessages" role="log" aria-live="polite"></div>
         <div class="assistant-suggestions" id="assistantSuggestions"></div>
         <div class="milo-voice-bar hidden" id="miloVoiceBar"><span class="milo-rec-dot"></span><span id="miloVoiceText">${S.recording}</span><b id="miloVoiceTime">0:00</b><button type="button" id="miloVoiceCancel" class="milo-voice-cancel" aria-label="${S.cancel}" title="${S.cancel}"><i class="fa-solid fa-xmark"></i></button></div>
@@ -125,15 +134,23 @@
         </form>
         <div class="assistant-footnote">${S.footnote}</div>
       </section>
-      <button type="button" class="assistant-launch" id="assistantLaunch" aria-label="Milo" title="Milo" aria-expanded="false">
-        <span class="assistant-launch-greeting" id="assistantLaunchGreeting" dir="${S.dir}"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>${esc(S.launch(firstName()))}</span></span>
-        <span class="assistant-mascot-motion">${botImage('wave')}</span>
-      </button>`;
+      <div class="milo-teaser" id="miloTeaser" dir="${S.dir}" role="note"><span>${esc(S[isManager() ? 'launch_m' : 'launch_e'](firstName()))}</span><button type="button" class="milo-teaser-close" id="miloTeaserClose" aria-label="${S.teaserClose}" title="${S.teaserClose}"><i class="fa-solid fa-xmark"></i></button></div>
+      <button type="button" class="milo-launch" id="assistantLaunch" aria-label="Milo" title="Milo" aria-expanded="false">${figureHtml('miloLauncherFig')}</button>`;
 
-    const greeting = el.querySelector('#assistantLaunchGreeting');
-    const greetingTimer = window.setTimeout(() => greeting?.classList.add('is-hidden'), 12000);
-    el.querySelector('#assistantLaunch').addEventListener('click', () => { window.clearTimeout(greetingTimer); greeting?.classList.add('is-hidden'); togglePanel(); });
-    el.querySelector('#assistantClose').addEventListener('click', togglePanel);
+    const teaser = el.querySelector('#miloTeaser');
+    const hideTeaser = () => teaser?.classList.add('is-hidden');
+    let teaserSeen = false; try { teaserSeen = sessionStorage.getItem('milo_teaser') === '1'; } catch {}
+    if (teaserSeen || opened) hideTeaser();
+    const teaserTimer = window.setTimeout(hideTeaser, 12000);
+    const dismissTeaser = () => { window.clearTimeout(teaserTimer); hideTeaser(); try { sessionStorage.setItem('milo_teaser', '1'); } catch {} };
+    el.querySelector('#miloTeaserClose').addEventListener('click', dismissTeaser);
+    const launch = el.querySelector('#assistantLaunch');
+    launch.addEventListener('click', () => { dismissTeaser(); togglePanel(); });
+    launch.addEventListener('mouseenter', () => { if (!opened) setMood('wave', { temporary: false }); });
+    launch.addEventListener('mouseleave', () => { if (!opened) setMood(REST, { gesture: false }); });
+    launch.addEventListener('focus', () => { if (!opened && launch.matches(':focus-visible')) setMood('wave', { temporary: false }); });
+    launch.addEventListener('blur', () => { if (!opened) setMood(REST, { gesture: false }); });
+    el.querySelector('#assistantClose').addEventListener('click', () => setPanel(false));
     el.querySelector('#assistantNew').addEventListener('click', newConversation);
     el.querySelector('#miloLang').addEventListener('click', () => setLanguage(lang === 'en' ? 'ar' : 'en'));
     el.querySelector('#assistantForm').addEventListener('submit', onSubmit);
@@ -143,7 +160,79 @@
     input.addEventListener('keydown', onKeyDown);
     input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; });
     renderAll();
-    if (opened) setPanel(true);
+    preloadMoods();
+    mood.current = REST;
+    if (opened) setPanel(true); else startIdleWaves();
+    requestAnimationFrame(() => el.classList.add('milo-ready'));
+  }
+
+  // ---------------- character moods ----------------
+  let preloaded = false;
+  function preloadMoods() { if (preloaded) return; preloaded = true; MOODS.forEach((m) => { const i = new Image(); i.decoding = 'async'; i.src = moodSrc(m); }); }
+  const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  /** Switch Milo's expression on every figure (cross-fade after the image loads) and play a small gesture. */
+  function setMood(next, { temporary = true, gesture = true, hold = 7000 } = {}) {
+    if (!MOODS.includes(next)) next = REST;
+    clearTimeout(mood.back);
+    if (temporary && next !== REST) mood.back = setTimeout(() => setMood(REST, { gesture: false }), hold);
+    const same = mood.current === next;
+    mood.current = next;
+    const token = ++mood.token;
+    const src = moodSrc(next);
+    const swap = () => {
+      if (token !== mood.token) return;   // a newer mood won the race
+      document.querySelectorAll('#attendanceAssistantRoot .mai-fig-wrap').forEach((wrap) => {
+        wrap.dataset.mood = next;
+        wrap.classList.toggle('is-pondering', next === 'confused' && sending);
+        if (!same) {
+          const imgs = wrap.querySelectorAll('.mai-fig-breathe img');
+          const on = wrap.querySelector('.mai-fig-breathe img.mai-on') || imgs[0];
+          const off = [...imgs].find((i) => i !== on) || imgs[1];
+          if (off && on) { off.src = src; off.classList.add('mai-on'); on.classList.remove('mai-on'); }
+        }
+        if (gesture && !reducedMotion()) {
+          const g = GESTURE[next] || 'nod';
+          wrap.classList.remove('g-hop', 'g-sink', 'g-nod');
+          void wrap.offsetWidth;   // restart the animation
+          wrap.classList.add(`g-${g}`);
+          clearTimeout(wrap._g); wrap._g = setTimeout(() => wrap.classList.remove(`g-${g}`), 1100);
+        }
+      });
+    };
+    if (same) return swap();
+    const probe = new Image();
+    probe.onload = swap; probe.onerror = swap;
+    probe.src = src;
+  }
+
+  /** Pick an expression for a finished reply. */
+  function moodForReply(text, proposal) {
+    if (proposal) return 'report';
+    const t = String(text || '');
+    if (/للأسف|مش متاح|غير متاح|غير متوفر|unfortunately|not available|unavailable/i.test(t)) return 'sad';
+    if (/مبروك|ألف مبروك|congrat|عيد ميلاد|birthday/i.test(t)) return 'celebrate';
+    const bullets = (t.match(/^\s*(?:[•\-*]|\d+[.)])\s+/gm) || []).length;
+    if (bullets >= 2 || (t.match(/\*\*[^*]*\d[^*]*\*\*/g) || []).length >= 2) return 'report';
+    if (/^(أهلًا|أهلا|اهلا|مرحب|hi\b|hello|hey)/i.test(t.trim())) return 'wave';
+    return REST;
+  }
+
+  function setStatus(kind) {
+    const box = $('miloStatus'), txt = $('miloStatusText');
+    if (!box || !txt) return;
+    box.dataset.state = kind;
+    txt.textContent = kind === 'typing' ? tr('typing') : kind === 'listening' ? tr('listening') : tr('online');
+  }
+
+  function startIdleWaves() {
+    clearInterval(mood.waveTimer);
+    mood.waves = 0;
+    mood.waveTimer = setInterval(() => {
+      if (opened || document.hidden) return;
+      if (++mood.waves > 5) return clearInterval(mood.waveTimer);
+      setMood('wave', { hold: 2200 });
+    }, 14000);
   }
 
   function renderAll() {
@@ -161,10 +250,22 @@
     panel.setAttribute('aria-hidden', opened ? 'false' : 'true');
     launch.classList.toggle('active', opened);
     launch.setAttribute('aria-expanded', opened ? 'true' : 'false');
-    if (opened) { loadOnce(); setTimeout(() => $('assistantInput')?.focus(), 120); }
-    else if (voice.recorder || voice.recognition) cancelVoice();
+    root()?.classList.toggle('milo-open', opened);
+    if (opened) {
+      $('miloTeaser')?.classList.add('is-hidden');
+      clearInterval(mood.waveTimer);
+      setMood('wave', { hold: 2600 });
+      loadOnce();
+      setTimeout(() => $('assistantInput')?.focus(), 120);
+    } else {
+      if (voice.recorder || voice.recognition) cancelVoice();
+      setMood(REST, { gesture: false });
+      startIdleWaves();
+      setTimeout(() => launch.focus({ preventScroll: true }), 60);
+    }
   }
   function togglePanel() { setPanel(!opened); }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && opened && !document.querySelector('.modal-backdrop.open, #modalBackdrop.open')) setPanel(false); });
 
   async function loadOnce() {
     if (loaded) return;
@@ -227,7 +328,6 @@
       const w = document.createElement('div');
       w.className = 'assistant-welcome';
       w.innerHTML = `<span class="assistant-welcome-kicker"><span class="assistant-welcome-dot" aria-hidden="true"></span>${esc(tr('ready'))}</span>
-        <span class="assistant-welcome-mark milo-welcome-bot">${botImage()}</span>
         <b>${esc(tr(isManager() ? 'welcome_m' : 'welcome_e')(firstName()))}</b>
         <p>${esc(tr(isManager() ? 'welcome_desc_m' : 'welcome_desc_e'))}</p>`;
       box.appendChild(w);
@@ -243,10 +343,6 @@
     box.querySelector('.assistant-welcome')?.remove();
     const row = document.createElement('div');
     row.className = `assistant-message ${role === 'user' ? 'from-user' : 'from-assistant'}`;
-    const avatar = document.createElement('span');
-    avatar.className = 'assistant-msg-avatar';
-    avatar.innerHTML = role === 'user' ? '<i class="fa-solid fa-user"></i>' : '<img src="assets/assistant-bot-mascot.png" alt="" draggable="false">';
-    if (role !== 'user') avatar.classList.add('milo-avatar');
     const wrap = document.createElement('div');
     wrap.className = 'assistant-bubble-wrap';
     const bubble = document.createElement('div');
@@ -255,7 +351,7 @@
     if (role === 'user') bubble.textContent = text; else bubble.innerHTML = rich(text);
     wrap.appendChild(bubble);
     if (proposal) wrap.appendChild(createProposalCard(proposal));
-    row.append(avatar, wrap);
+    row.append(wrap);
     box.appendChild(row);
     if (scroll) box.scrollTop = box.scrollHeight;
   }
@@ -270,6 +366,27 @@
     const labels = FIELD_LABELS[lang || 'ar'];
     return keys.filter((k) => obj[k] !== undefined && obj[k] !== null && obj[k] !== '' && !HIDDEN_FIELDS.has(k))
       .map((k) => `<div><small>${esc(labels[k] || k)}</small><b dir="auto">${esc(fieldValue(k, obj[k]))}</b></div>`).join('');
+  }
+  // Optional fields the user can complete directly on the card (no extra chat round-trips).
+  const EDITABLE = {
+    employee_create: [{ k: 'department' }, { k: 'job_title' }, { k: 'salary', t: 'number' }, { k: 'join_date', t: 'date' }, { k: 'leave_balance_days', t: 'number' }, { k: 'can_create_missions', t: 'bool' }],
+    mission_save: [{ k: 'title', full: true }, { k: 'destination' }, { k: 'transportation' }, { k: 'start_date', t: 'date' }, { k: 'end_date', t: 'date' }, { k: 'mission_status', t: 'status' }, { k: 'purpose', full: true, t: 'text' }],
+    task_create: [{ k: 'title', full: true }, { k: 'priority', t: 'priority' }, { k: 'due_date', t: 'date' }, { k: 'description', full: true, t: 'text' }],
+  };
+  function editableHtml(p, fields) {
+    const labels = FIELD_LABELS[lang || 'ar'], en = lang === 'en';
+    const opts = {
+      status: [['scheduled', en ? 'Scheduled' : 'مجدولة'], ['in_progress', en ? 'In progress' : 'قيد التنفيذ'], ['completed', en ? 'Completed' : 'مكتملة']],
+      priority: [['low', en ? 'Low' : 'منخفضة'], ['medium', en ? 'Medium' : 'متوسطة'], ['high', en ? 'High' : 'عالية']],
+    };
+    const html = fields.map(({ k, t, full }) => {
+      const v = p[k] ?? '', label = esc(labels[k] || k), cls = full ? ' class="assistant-action-full"' : '';
+      if (t === 'bool') return `<label class="milo-check assistant-action-full"><input type="checkbox" data-field="${k}" data-type="bool" ${p[k] === true ? 'checked' : ''}> ${label}</label>`;
+      if (opts[t]) return `<label${cls}>${label}<select data-field="${k}">${opts[t].map(([val, txt]) => `<option value="${val}" ${(v || (t === 'status' ? 'scheduled' : 'medium')) === val ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select></label>`;
+      if (t === 'text') return `<label${cls}>${label}<textarea maxlength="500" data-field="${k}">${esc(v)}</textarea></label>`;
+      return `<label${cls}>${label}<input type="${t === 'number' ? 'number' : t === 'date' ? 'date' : 'text'}" ${t === 'number' ? 'min="0" step="any" inputmode="decimal"' : ''} data-field="${k}" value="${esc(v)}" dir="auto"></label>`;
+    }).join('');
+    return `<div class="milo-edit-hint">${en ? 'Optional — fill in now or later:' : 'اختياري — تقدر تكمّله هنا أو بعدين:'}</div><div class="assistant-action-fields">${html}</div>`;
   }
   function dateFields(p) {
     return `<div class="assistant-action-fields">
@@ -288,8 +405,9 @@
       title = `${tr('review')}: ${ACTION_LABELS[lang || 'ar'][p.action] || p.action}`;
       danger = p.action === 'employee_delete' || p.action === 'mission_delete';
       icon = danger ? 'fa-triangle-exclamation' : 'fa-shield-halved';
-      const order = ['employee_name', 'employee_code', 'mission_title', ...Object.keys(p).filter((k) => !['employee_name', 'employee_code', 'mission_title'].includes(k))];
-      body = `<div class="assistant-action-details">${detailsHtml(p, order)}</div>`;
+      const editable = EDITABLE[p.action] || [];
+      const order = ['employee_name', 'employee_code', 'mission_title', ...Object.keys(p).filter((k) => !['employee_name', 'employee_code', 'mission_title'].includes(k) && !editable.some((f) => f.k === k))];
+      body = `<div class="assistant-action-details">${detailsHtml(p, order)}</div>${editable.length ? editableHtml(p, editable) : ''}`;
     } else if (p.type === 'submit_leave') {
       icon = 'fa-umbrella-beach'; title = tr('leaveTitle'); body = dateFields(p);
     } else if (p.type === 'employee_leave_change') {
@@ -319,7 +437,7 @@
     const el = card.querySelector('.assistant-action-note');
     if (el) el.textContent = note;
   }
-  function cancelProposal(id, card) { proposals.delete(id); card.classList.add('is-cancelled'); lockCard(card, tr('cancelled')); }
+  function cancelProposal(id, card) { proposals.delete(id); card.classList.add('is-cancelled'); lockCard(card, tr('cancelled')); setMood(REST); }
 
   async function confirmProposal(id, card) {
     const action = proposals.get(id);
@@ -327,15 +445,22 @@
     const btn = card.querySelector('[data-confirm]'), original = btn.textContent;
     btn.disabled = true; btn.textContent = tr('saving');
     const payload = { ...action };
-    card.querySelectorAll('[data-field]').forEach((f) => { payload[f.dataset.field] = f.value.trim(); });
+    card.querySelectorAll('[data-field]').forEach((f) => {
+      const k = f.dataset.field;
+      if (f.dataset.type === 'bool') { payload[k] = f.checked; return; }
+      const v = f.value.trim();
+      if (v === '' && !['reason', 'rejection_reason'].includes(k)) delete payload[k]; else payload[k] = v;
+    });
     try {
       const result = await api({ mode: 'confirm', action: payload });
       proposals.delete(id);
       card.classList.add('is-complete');
+      btn.innerHTML = `<i class="fa-solid fa-check"></i> ${esc(tr('confirmDone'))}`;
       lockCard(card, tr('confirmDone'));
       const answer = result.answer || tr('confirmDone');
       addMessage('assistant', answer);
       history.push({ role: 'assistant', content: answer });
+      setMood('celebrate', { hold: 7000 });
       if (typeof toast === 'function') toast(answer.length > 80 ? tr('confirmDone') : answer);
       if (result.credentials && typeof window.showAssistantCredentials === 'function') window.showAssistantCredentials(result.credentials);
       const page = { submit_leave: 'leaves', employee_leave_change: 'leaves', leave_decision: 'leaves', punch_correction: null }[action.type]
@@ -344,6 +469,7 @@
     } catch (e) {
       btn.disabled = false; btn.textContent = original;
       addMessage('assistant', e?.message || tr('netError'));
+      setMood('sad', { hold: 8000 });
     }
   }
 
@@ -376,6 +502,8 @@
     $('assistantSuggestions')?.classList.add('hidden');
     const typing = showTyping(tr('thinking'));
     sending = true;
+    setStatus('typing');
+    setMood('confused', { temporary: false });
     ['assistantSend', 'miloMic'].forEach((idn) => { const n = $(idn); if (n) n.disabled = true; });
     try {
       const result = await api({ message: text.slice(0, 2000) });
@@ -383,12 +511,17 @@
       const answer = result.answer || '';
       addMessage('assistant', answer, result.proposal || null);
       history.push({ role: 'assistant', content: answer, proposal: result.proposal || null });
+      sending = false;
+      setMood(result.mood && MOODS.includes(result.mood) ? result.mood : moodForReply(answer, result.proposal));
       if (result.navigation && typeof openPage === 'function') openPage(result.navigation);
     } catch (e) {
       typing.remove();
       addMessage('assistant', e?.message || tr('netError'));
+      sending = false;
+      setMood('sad', { hold: 8000 });
     } finally {
       sending = false;
+      setStatus('online');
       ['assistantSend', 'miloMic'].forEach((idn) => { const n = $(idn); if (n) n.disabled = false; });
       if (window.matchMedia?.('(pointer:fine)').matches) input?.focus();
     }
@@ -403,6 +536,9 @@
     mic?.classList.toggle('working', state === 'working');
     if (mic) { mic.innerHTML = state === 'recording' ? '<i class="fa-solid fa-paper-plane"></i>' : state === 'working' ? '<i class="fa-solid fa-spinner fa-spin"></i>' : '<i class="fa-solid fa-microphone"></i>'; mic.title = state === 'recording' ? tr('stop') : tr('mic'); }
     const t = $('miloVoiceText'); if (t && text) t.textContent = text;
+    if (state === 'recording') { setStatus('listening'); setMood('amazed', { temporary: false }); }
+    else if (state === 'working') { setStatus('typing'); setMood('confused', { temporary: false }); }
+    else if (!sending) { setStatus('online'); if (mood.current === 'amazed' || mood.current === 'confused') setMood(REST, { gesture: false }); }
     const c = $('miloVoiceCancel'); if (c) c.style.display = state === 'recording' ? '' : 'none';
     const tm = $('miloVoiceTime'); if (tm) tm.style.display = state === 'recording' ? '' : 'none';
   }
@@ -423,7 +559,7 @@
   async function startRecording() {
     try {
       voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    } catch { addMessage('assistant', tr('micDenied')); return; }
+    } catch { addMessage('assistant', tr('micDenied')); setMood('sad'); return; }
     const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find((m) => MediaRecorder.isTypeSupported?.(m)) || '';
     voice.recorder = new MediaRecorder(voice.stream, mime ? { mimeType: mime } : undefined);
     voice.chunks = []; voice.cancelled = false; voice.seconds = 0;
@@ -454,7 +590,7 @@
     voice.stream = null;
     if (voice.cancelled) { setVoiceUI('idle'); return; }
     const blob = new Blob(voice.chunks, { type: recorder?.mimeType || 'audio/webm' });
-    if (blob.size < 2000 || voice.seconds < 1) { setVoiceUI('idle'); addMessage('assistant', tr('tooShort')); return; }
+    if (blob.size < 2000 || voice.seconds < 1) { setVoiceUI('idle'); addMessage('assistant', tr('tooShort')); setMood('confused'); return; }
     voice.busy = true;
     setVoiceUI('working', tr('transcribing'));
     try {
@@ -462,9 +598,10 @@
       const res = await api({ mode: 'transcribe', audio: b64, mime: blob.type });
       setVoiceUI('idle');
       const text = String(res.text || '').trim();
-      if (text) sendMessage(text); else addMessage('assistant', tr('tooShort'));
+      if (text) sendMessage(text); else { addMessage('assistant', tr('tooShort')); setMood('confused'); }
     } catch (e) {
       setVoiceUI('idle');
+      setMood(e?.status === 400 ? 'confused' : 'sad');
       if (e?.status === 400) addMessage('assistant', e.message || tr('tooShort'));
       else if (SpeechRec()) { voice.browserOnly = true; addMessage('assistant', tr('voiceFallback')); }
       else addMessage('assistant', e?.message || tr('netError'));
@@ -473,7 +610,7 @@
 
   function startBrowserSpeech() {
     const SR = SpeechRec();
-    if (!SR) { addMessage('assistant', tr('noMic')); return; }
+    if (!SR) { addMessage('assistant', tr('noMic')); setMood('sad'); return; }
     const r = new SR();
     r.lang = lang === 'en' ? 'en-US' : 'ar-EG';
     r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
@@ -508,6 +645,7 @@
   }
   function destroyAssistant() {
     cancelVoice();
+    clearInterval(mood.waveTimer); clearTimeout(mood.back); mood.current = REST;
     history = []; proposals.clear(); opened = false; sending = false; loaded = false; lang = null;
     const el = root();
     if (el) { el.classList.add('hidden'); el.replaceChildren(); }
