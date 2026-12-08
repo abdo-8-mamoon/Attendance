@@ -133,7 +133,7 @@ function tokenForms(token: string): { full: Set<string>; skel: Set<string> } {
   const full = new Set<string>(), skel = new Set<string>();
   for (const form of [token, arabicToLatin(token)]) {
     if (!form) continue;
-    const c = form.replace(/(.)\1+/g, "$1").replace(/ph/g, "f").replace(/[cq]/g, "k").replace(/x/g, "ks").replace(/ou|oo/g, "u").replace(/ee/g, "i");
+    const c = form.replace(/ou|oo/g, "u").replace(/ee/g, "i").replace(/(.)\1+/g, "$1").replace(/ph/g, "f").replace(/[cq]/g, "k").replace(/x/g, "ks");
     if (c.length >= 2) full.add(c);
     // consonant skeleton: "u" behaves like Arabic و (kept as w) so Mahmoud ≠ Mohamed; other vowels drop
     let k = c.replace(/u/g, "w").replace(/[aeioy]/g, "");
@@ -142,7 +142,9 @@ function tokenForms(token: string): { full: Set<string>; skel: Set<string> } {
   }
   return { full, skel };
 }
-const tokensOf = (v: unknown) => normalizeName(v).split(/\s+/).filter((x) => x.length >= 2).map(tokenForms);
+// Arabic definite article "ال" and Latin "el/al" carry no identity: "السيد" ≈ "El sayed" ≈ "Elsayed".
+const stripArticle = (w: string) => /^ال[\u0600-\u06FF]{2,}$/.test(w) ? w.slice(2) : /^(el|al)[a-z]{3,}$/.test(w) ? w.slice(2) : w;
+const tokensOf = (v: unknown) => normalizeName(v).split(/\s+/).filter((x) => x.length >= 2 && x !== "el" && x !== "al" && x !== "ال").map(stripArticle).map(tokenForms);
 /** Rank staff by how well their name or code matches `query` (Arabic/English, loose spelling). */
 export function matchEmployees<T extends { full_name?: string | null; employee_code?: string | null }>(query: string, staff: T[]): Array<T & { match: number }> {
   const q = normalizeName(query);
@@ -158,7 +160,7 @@ export function matchEmployees<T extends { full_name?: string | null; employee_c
     if (!nTokens.length || !qTokens.length) return { ...s, match: 0 };
     const perQuery = qTokens.map((qt) => Math.max(0, ...nTokens.map((nt) =>
       [...qt.full].some((k) => nt.full.has(k)) ? 1 : [...qt.skel].some((k) => nt.skel.has(k)) ? 0.8 : 0)));
-    const score = perQuery.reduce((a, b) => a + b, 0) / Math.min(qTokens.length, nTokens.length);
+    const score = perQuery.reduce((a, b) => a + b, 0) / qTokens.length;
     return { ...s, match: Math.min(1, score) };
   }).filter((s) => s.match >= 0.5).sort((a, b) => b.match - a.match);
 }

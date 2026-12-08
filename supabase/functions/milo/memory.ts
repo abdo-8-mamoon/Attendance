@@ -31,7 +31,7 @@ async function summarize(previous: string, msgs: Msg[], openAiKey: string, model
       body: JSON.stringify({
         model, temperature: 0.2, max_tokens: 500,
         messages: [
-          { role: "system", content: "You maintain the long-term memory of an HR assistant called Milo about ONE user. Merge the previous memory with the new conversation into a compact bullet list (max ~150 words): the user's preferences, recurring topics, open requests, decisions, and facts they told Milo. Keep dates. Do NOT store numbers that can change (salaries, balances) — they are always re-read from the system. Write in the same language as the conversation." },
+          { role: "system", content: "You maintain the long-term memory of an HR assistant called Milo about ONE user. Merge the previous memory with the new conversation into a compact bullet list (max ~150 words): the user's preferences, recurring topics, open requests, decisions, and facts they told Milo. Keep dates. NEVER store any numbers, counts, balances, salaries, totals, dates of attendance or other data answers — those are always re-read from the system and old values cause wrong answers. Write people's names exactly as written in the conversation (keep Latin names in Latin letters). Write in the same language as the conversation." },
           { role: "user", content: `Previous memory:\n${previous || "(none)"}\n\nNew conversation:\n${transcript}` },
         ],
       }),
