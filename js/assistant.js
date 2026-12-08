@@ -70,6 +70,9 @@
   const firstName = () => String(session?.name || '').trim().split(/\s+/)[0] || (lang === 'en' ? 'there' : 'صديقي');
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const SS_LANG = 'milo_lang_session';
+  const sessionChosen = () => { try { return sessionStorage.getItem(SS_LANG) === '1'; } catch { return false; } };
+  const markSessionChosen = (on = true) => { try { on ? sessionStorage.setItem(SS_LANG, '1') : sessionStorage.removeItem(SS_LANG); } catch {} };
   const storedLang = () => { try { const v = localStorage.getItem(LS_LANG); return v === 'en' || v === 'ar' ? v : null; } catch { return null; } };
 
   /** Safe mini-markdown: **bold**, bullets (•, -, *), numbered lines, line breaks. */
@@ -275,11 +278,13 @@
       const serverLang = res.language === 'en' || res.language === 'ar' ? res.language : null;
       const chosen = serverLang || storedLang();
       if (Array.isArray(res.messages)) history = res.messages.map((m) => ({ role: m.role, content: m.content }));
-      if (chosen && chosen !== lang) { lang = chosen; try { localStorage.setItem(LS_LANG, chosen); } catch {} if (!serverLang) api({ mode: 'language', lang: chosen }).catch(() => {}); createWidget(); return; }
+      if (chosen) { try { localStorage.setItem(LS_LANG, chosen); } catch {} }
+      if (!sessionChosen()) { lang = null; renderAll(); return; }   // ask the language at every login
+      if (chosen && chosen !== lang) { lang = chosen; if (!serverLang) api({ mode: 'language', lang: chosen }).catch(() => {}); createWidget(); return; }
       renderAll();
     } catch (e) {
       loaded = false;
-      lang = lang || storedLang();
+      if (sessionChosen()) lang = lang || storedLang();
       renderAll();
     }
   }
@@ -287,6 +292,7 @@
   async function setLanguage(next) {
     if (next !== 'ar' && next !== 'en') return;
     lang = next;
+    markSessionChosen();
     try { localStorage.setItem(LS_LANG, next); } catch {}
     createWidget();
     setPanel(true);
@@ -319,7 +325,7 @@
       const pick = document.createElement('div');
       pick.className = 'assistant-welcome milo-lang-pick';
       pick.innerHTML = `<span class="assistant-welcome-mark"><i class="fa-solid fa-language"></i></span><b dir="rtl">تحب نتكلم بأنهي لغة؟</b><p dir="ltr">Which language do you prefer?</p>
-        <div class="milo-lang-options"><button type="button" data-lang="ar"><span>ع</span>العربية</button><button type="button" data-lang="en"><span>En</span>English</button></div>`;
+        <div class="milo-lang-options"><button type="button" data-lang="ar" class="${storedLang() === 'ar' ? 'is-last' : ''}"><span>ع</span>العربية</button><button type="button" data-lang="en" class="${storedLang() === 'en' ? 'is-last' : ''}"><span>En</span>English</button></div>`;
       pick.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => setLanguage(b.dataset.lang)));
       box.appendChild(pick);
       return;
@@ -639,7 +645,7 @@
   // ---------------- lifecycle ----------------
   function initAssistant() {
     if (!isReady()) return destroyAssistant();
-    if (!lang) lang = storedLang();
+    if (!lang && sessionChosen()) lang = storedLang();
     if (!root()?.innerHTML) createWidget();
     else { root().classList.remove('hidden'); renderSuggestions(); }
   }
@@ -647,6 +653,7 @@
     cancelVoice();
     clearInterval(mood.waveTimer); clearTimeout(mood.back); mood.current = REST;
     history = []; proposals.clear(); opened = false; sending = false; loaded = false; lang = null;
+    markSessionChosen(false);
     const el = root();
     if (el) { el.classList.add('hidden'); el.replaceChildren(); }
   }

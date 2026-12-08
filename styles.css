@@ -749,3 +749,18 @@ html[dir="ltr"] body{font-family:'Cairo','Inter',system-ui,sans-serif}
 .milo-panel .assistant-action-fields select{width:100%;min-height:38px;padding:6px 10px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--text);font:inherit;font-size:.82rem}
 .milo-check{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-size:.8rem;cursor:pointer}
 .milo-check input{width:17px;height:17px;accent-color:var(--brand-2)}
+/* ---------- Milo v3: stable physical placement in both languages, bigger & sharper character ---------- */
+/* The panel/teaser carry their own dir (ltr in English); logical insets would then flip them off-screen, so pin them physically. */
+.assistant-root{--milo-panel-w:min(440px,calc(100vw - 32px))}
+.assistant-root .milo-panel{inset:auto auto 0 0}
+.assistant-root .milo-teaser{inset:auto auto 172px 0;width:min(290px,calc(100vw - 28px))}
+.milo-launch{width:124px;height:160px}
+.mai-stand{inset:auto auto 0 calc(var(--milo-panel-w) + 2px)!important;width:232px!important;height:300px!important}
+.mai-fig-breathe img{filter:drop-shadow(0 8px 10px rgba(18,14,70,.18)) saturate(1.04)}
+.mai-shadow{left:22%;right:22%;height:12px}
+.milo-lang-options button.is-last{border-color:var(--brand-2);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand-2) 16%,transparent)}
+@media(max-width:700px){
+  .milo-launch{width:92px;height:118px}
+  .assistant-root .milo-teaser{inset:auto auto 128px 0}
+  .assistant-root .milo-panel{inset:0}
+}
